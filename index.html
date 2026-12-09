@@ -7,6 +7,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#0f172a" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon.png" />
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <link rel="manifest" href="./manifest.json" />
   <title>彩繪水族箱 Sketch Aquarium</title>
   <style>
     *, *::before, *::after {
@@ -1658,88 +1661,14 @@
       'use strict';
 
       /* =========================================================================
-         一、PWA 全螢幕 App 化（單檔離屏 Canvas 圖示 + Blob Manifest + Service Worker）
+         一、PWA Service Worker 離線快取註冊
          ========================================================================= */
-      (function initSingleFilePWA() {
-        try {
-          const iconCanvas = document.createElement('canvas');
-          iconCanvas.width = 192;
-          iconCanvas.height = 192;
-          const ic = iconCanvas.getContext('2d');
-
-          const bgGrad = ic.createLinearGradient(0, 0, 0, 192);
-          bgGrad.addColorStop(0, '#0ea5e9');
-          bgGrad.addColorStop(1, '#0f172a');
-          ic.fillStyle = bgGrad;
-          ic.beginPath();
-          ic.roundRect(0, 0, 192, 192, 42);
-          ic.fill();
-
-          ic.fillStyle = '#fb923c';
-          ic.beginPath();
-          ic.moveTo(58, 96);
-          ic.lineTo(28, 66);
-          ic.quadraticCurveTo(38, 96, 28, 126);
-          ic.closePath();
-          ic.fill();
-
-          ic.beginPath();
-          ic.ellipse(106, 96, 54, 38, 0, 0, Math.PI * 2);
-          ic.fill();
-
-          ic.fillStyle = '#ffffff';
-          ic.beginPath();
-          ic.arc(134, 86, 9, 0, Math.PI * 2);
-          ic.fill();
-          ic.fillStyle = '#0f172a';
-          ic.beginPath();
-          ic.arc(136, 86, 4.5, 0, Math.PI * 2);
-          ic.fill();
-
-          const iconDataUrl = iconCanvas.toDataURL('image/png');
-
-          const appleLink = document.createElement('link');
-          appleLink.rel = 'apple-touch-icon';
-          appleLink.href = iconDataUrl;
-          document.head.appendChild(appleLink);
-
-          const favLink = document.createElement('link');
-          favLink.rel = 'icon';
-          favLink.type = 'image/png';
-          favLink.href = iconDataUrl;
-          document.head.appendChild(favLink);
-
-          const manifestObj = {
-            name: '彩繪水族箱',
-            short_name: '彩繪水族箱',
-            description: '互動彩繪水族箱養成網頁遊戲',
-            start_url: '.',
-            display: 'standalone',
-            background_color: '#0f172a',
-            theme_color: '#0f172a',
-            icons: [
-              { src: iconDataUrl, sizes: '192x192', type: 'image/png' }
-            ]
-          };
-          const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-          const manifestUrl = URL.createObjectURL(manifestBlob);
-          const manifestLink = document.createElement('link');
-          manifestLink.rel = 'manifest';
-          manifestLink.href = manifestUrl;
-          document.head.appendChild(manifestLink);
-        } catch (err) {}
-
-       try {
-          if (
-            'serviceWorker' in navigator &&
-            (window.location.protocol === 'http:' || window.location.protocol === 'https:')
-          ) {
-            navigator.serviceWorker.register('./sw.js').catch(() => {});
-          }
-        } catch (err) {}
-      })();
-        } catch (err) {}
-      })();
+      if (
+        'serviceWorker' in navigator &&
+        (window.location.protocol === 'http:' || window.location.protocol === 'https:')
+      ) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
 
       /* =========================================================================
          二、觸控滑動與雙指縮放鎖定（允許 .scrollable-panel 內部正常滑動）
