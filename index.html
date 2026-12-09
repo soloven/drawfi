@@ -1,0 +1,4646 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>彩繪水族箱 Sketch Aquarium</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      position: fixed;
+      inset: 0;
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      background-color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      color: #1e293b;
+      line-height: 1.4;
+    }
+
+    button, input {
+      font-family: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      padding: 0;
+    }
+
+    /* 通用顯示切換 */
+    .hidden {
+      display: none !important;
+    }
+    .flex {
+      display: flex !important;
+    }
+
+    /* 彈出清單與工具箱允許垂直捲動 */
+    .scrollable-panel {
+      overflow-y: auto;
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .scrollable-panel::-webkit-scrollbar {
+      width: 6px;
+    }
+    .scrollable-panel::-webkit-scrollbar-track {
+      background: rgba(226, 232, 240, 0.45);
+      border-radius: 999px;
+    }
+    .scrollable-panel::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 999px;
+    }
+
+    /* 透明畫布棋盤格底紋 */
+    .checkerboard {
+      background-color: #ffffff;
+      background-image:
+        linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+    }
+
+    /* 毛玻璃面板樣式 */
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+    }
+
+    .glass-hud {
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+    }
+
+    /* 主魚缸全螢幕畫布 */
+    #aquariumCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* ==================== 頂部浮動操作列 (HUD) ==================== */
+    #topHud {
+      position: fixed;
+      top: 8px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .hud-btn {
+      color: #ffffff;
+      padding: 8px 14px;
+      min-height: 44px;
+      border-radius: 16px;
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.25), 0 4px 6px -4px rgba(0, 0, 0, 0.15);
+      font-size: 16px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .hud-btn:hover {
+      background-color: rgba(255, 255, 255, 0.2);
+    }
+    .hud-btn:active {
+      transform: scale(0.95);
+    }
+
+    .hud-btn-ring-cyan {
+      box-shadow: 0 0 0 2px #67e8f9, 0 10px 15px -3px rgba(0, 0, 0, 0.25);
+    }
+    .hud-btn-ring-amber {
+      box-shadow: 0 0 0 2px #fcd34d, 0 10px 15px -3px rgba(0, 0, 0, 0.25);
+    }
+
+    .fish-badge {
+      background-color: #fcd34d;
+      color: #0f172a;
+      font-size: 15px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      line-height: 1.25;
+    }
+
+    #openDrawBtn {
+      background: linear-gradient(to right, #fbbf24, #fb923c, #fb7185);
+      color: #020617;
+      padding: 8px 16px;
+      min-height: 44px;
+      border-radius: 16px;
+      box-shadow: 0 10px 15px -3px rgba(249, 115, 22, 0.32), 0 4px 6px -4px rgba(249, 115, 22, 0.2);
+      font-size: 17px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    #openDrawBtn:hover {
+      filter: brightness(1.05);
+    }
+    #openDrawBtn:active {
+      transform: scale(0.95);
+    }
+
+    @media (min-width: 640px) {
+      .hud-btn {
+        font-size: 17px;
+      }
+      #openDrawBtn {
+        font-size: 18px;
+      }
+    }
+
+    /* ==================== 清潔模式與逗魚互動模式控制列 ==================== */
+    .mode-subbar-wrap {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .clean-bar-card {
+      pointer-events: auto;
+      border-radius: 24px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+      border: 2px solid #22d3ee;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 16px;
+      max-width: 92vw;
+      margin: 0 auto;
+    }
+
+    @media (min-width: 640px) {
+      .clean-bar-card {
+        flex-direction: row;
+      }
+    }
+
+    .clean-bar-text {
+      color: #1e293b;
+      font-size: 16px;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.35;
+    }
+    @media (min-width: 640px) {
+      .clean-bar-text {
+        font-size: 17px;
+        text-align: left;
+      }
+    }
+
+    .clean-bar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .play-bar-card {
+      pointer-events: auto;
+      border-radius: 24px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+      border: 2px solid #fbbf24;
+      padding: 10px;
+      max-width: 94vw;
+      width: fit-content;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    /* ==================== 佈置魚缸浮動操控列 ==================== */
+    #decorEditHud {
+      position: fixed;
+      bottom: 96px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .decor-hud-card {
+      pointer-events: auto;
+      border-radius: 24px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+      border: 2px solid #34d399;
+      padding: 12px;
+      max-width: 94vw;
+      width: fit-content;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    /* ==================== 底部飼料選擇快捷列 ==================== */
+    #feedBar {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      pointer-events: none;
+      display: flex;
+      justify-content: center;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    #feedBarInner {
+      pointer-events: auto;
+      padding: 8px 12px;
+      border-radius: 24px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      max-width: 96vw;
+    }
+
+    .feed-chip {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+      background-color: rgba(255, 255, 255, 0.16);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    .feed-chip:hover {
+      background-color: rgba(255, 255, 255, 0.26);
+    }
+    .feed-chip.active {
+      background-color: #fbbf24;
+      color: #020617;
+      box-shadow: 0 0 0 2px #ffffff, 0 4px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    .custom-food-wrap {
+      position: relative;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 4px 8px;
+      border-radius: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      background-color: rgba(255, 255, 255, 0.2);
+      transition: background-color 0.15s ease;
+    }
+    .custom-food-wrap:hover {
+      background-color: rgba(255, 255, 255, 0.3);
+    }
+    .custom-food-wrap.active {
+      background-color: #fbbf24;
+      box-shadow: 0 0 0 2px #ffffff, 0 4px 10px rgba(0, 0, 0, 0.25);
+    }
+    .custom-food-wrap img {
+      width: 32px;
+      height: 32px;
+      object-fit: contain;
+    }
+    .food-del-badge {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background-color: #e11d48;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+    }
+
+    /* ==================== 統一懸浮提示訊息 (Toast) ==================== */
+    #toastContainer {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      top: 76px;
+      z-index: 65;
+      pointer-events: none;
+      display: flex;
+      justify-content: center;
+      transition: top 0.2s ease;
+    }
+
+    .toast-pill {
+      padding: 8px 16px;
+      border-radius: 16px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
+      font-size: 16px;
+      font-weight: 700;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      max-width: 92vw;
+      text-align: center;
+    }
+    .toast-dark {
+      background: rgba(15, 23, 42, 0.92);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .toast-warn {
+      background: #fbbf24;
+      color: #020617;
+      border: 1px solid #fde68a;
+    }
+    .toast-good {
+      background: #059669;
+      color: #ffffff;
+      border: 1px solid #6ee7b7;
+    }
+
+    /* ==================== 通用按鈕元件 ==================== */
+    .btn-base {
+      min-height: 44px;
+      min-width: 44px;
+      padding: 8px 14px;
+      border-radius: 16px;
+      font-size: 16px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.15s ease, background-color 0.15s ease, filter 0.15s ease, opacity 0.15s ease;
+    }
+    .btn-base:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+    .btn-base:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-sky {
+      background-color: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 4px 10px rgba(2, 132, 199, 0.25);
+    }
+    .btn-sky:hover:not(:disabled) {
+      background-color: #0ea5e9;
+    }
+
+    .btn-slate {
+      background-color: #1e293b;
+      color: #ffffff;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.25);
+    }
+    .btn-slate:hover:not(:disabled) {
+      background-color: #334155;
+    }
+
+    .btn-amber {
+      background-color: #fbbf24;
+      color: #020617;
+      font-weight: 800;
+      box-shadow: 0 4px 10px rgba(245, 158, 11, 0.25);
+    }
+    .btn-amber:hover:not(:disabled) {
+      background-color: #fcd34d;
+    }
+
+    .btn-emerald {
+      background-color: #059669;
+      color: #ffffff;
+    }
+    .btn-emerald:hover:not(:disabled) {
+      background-color: #10b981;
+    }
+
+    .btn-rose {
+      background-color: #e11d48;
+      color: #ffffff;
+    }
+    .btn-rose:hover:not(:disabled) {
+      background-color: #f43f5e;
+    }
+
+    .btn-outline {
+      background-color: #ffffff;
+      color: #1e293b;
+      border: 1px solid #cbd5e1;
+    }
+    .btn-outline:hover:not(:disabled) {
+      background-color: #f8fafc;
+    }
+
+    .btn-soft-slate {
+      background-color: #f1f5f9;
+      color: #1e293b;
+      border: 1px solid #cbd5e1;
+    }
+    .btn-soft-slate:hover:not(:disabled) {
+      background-color: #e2e8f0;
+    }
+
+    .btn-soft-rose {
+      background-color: #fff1f2;
+      color: #be123c;
+      border: 1px solid #fecdd3;
+    }
+    .btn-soft-rose:hover:not(:disabled) {
+      background-color: #ffe4e6;
+    }
+
+    .btn-soft-sky {
+      background-color: #e0f2fe;
+      color: #0c4a6e;
+      border: 1px solid #7dd3fc;
+    }
+    .btn-soft-sky:hover:not(:disabled) {
+      background-color: #bae6fd;
+    }
+
+    .btn-icon-close {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 16px;
+      background-color: rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+      font-size: 18px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.15s ease;
+    }
+    .btn-icon-close:hover {
+      background-color: rgba(255, 255, 255, 0.32);
+    }
+
+    .tool-btn-active {
+      background-color: #0284c7 !important;
+      color: #ffffff !important;
+      border-color: #0369a1 !important;
+      box-shadow: 0 3px 10px rgba(2, 132, 199, 0.35);
+    }
+
+    /* ==================== 彈出視窗遮罩與容器 ==================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      padding: 12px;
+    }
+
+    #drawModal.is-fullscreen {
+      padding: 0;
+      align-items: stretch;
+      justify-content: stretch;
+    }
+
+    #drawPanelCard {
+      width: 100%;
+      max-width: 540px;
+      border-radius: 24px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      max-height: 96dvh;
+    }
+
+    #drawPanelCard.is-fullscreen {
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      max-height: none;
+      border-radius: 0;
+      border: none;
+      background: rgba(15, 23, 42, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      justify-content: space-between;
+      padding: 12px 16px;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 14px 20px;
+      color: #ffffff;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .header-sky {
+      background: linear-gradient(to right, #0284c7, #0891b2);
+    }
+    .header-cyan {
+      background: linear-gradient(to right, #0e7490, #1d4ed8);
+    }
+    .header-emerald {
+      background: linear-gradient(to right, #047857, #0f766e);
+    }
+
+    .modal-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .modal-title-group h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    /* 全螢幕繪畫頂部懸浮列 */
+    #fullscreenDrawHeader {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+      z-index: 20;
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+
+    .fs-header-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .fs-dark-btn {
+      min-height: 44px;
+      min-width: 44px;
+      padding: 8px 14px;
+      border-radius: 16px;
+      background-color: #1e293b;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      font-size: 16px;
+      font-weight: 800;
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+    .fs-dark-btn:hover:not(:disabled) {
+      background-color: #334155;
+    }
+    .fs-dark-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .fs-mode-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background-color: rgba(30, 41, 59, 0.92);
+      padding: 4px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+    }
+
+    .fs-mode-tab {
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 800;
+      color: #e2e8f0;
+      transition: background-color 0.15s ease;
+    }
+    .fs-mode-tab:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+    }
+
+    /* 工作台內容區 */
+    #drawBodyArea {
+      padding: 14px 16px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    #drawBodyArea.is-fullscreen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+      padding: 8px 0;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    #normalModeTabs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .mode-tab {
+      min-height: 46px;
+      padding: 8px;
+      border-radius: 16px;
+      border: 1px solid #cbd5e1;
+      background-color: #ffffff;
+      color: #1e293b;
+      font-size: 16px;
+      font-weight: 800;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    #fishNameRow {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      width: 100%;
+      max-width: 500px;
+    }
+
+    #fishNameInput {
+      flex: 1;
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 16px;
+      border: 2px solid #cbd5e1;
+      background-color: #ffffff;
+      color: #1e293b;
+      font-size: 16px;
+      font-weight: 500;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    #fishNameInput:focus {
+      border-color: #0ea5e9;
+    }
+
+    /* 畫布舞台與等比例縮放框 */
+    #canvasStageOuter {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+      width: 100%;
+    }
+
+    #canvasAspectBox {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid #cbd5e1;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.1);
+      margin: 0 auto;
+    }
+
+    .normal-canvas-box {
+      width: min(100%, 450px);
+      aspect-ratio: 4 / 3;
+    }
+
+    .fs-canvas-box {
+      width: min(100%, calc((100dvh - 124px) * 4 / 3));
+      aspect-ratio: 4 / 3;
+      max-height: 100%;
+    }
+
+    .fs-canvas-box.with-name-bar {
+      width: min(100%, calc((100dvh - 176px) * 4 / 3));
+    }
+
+    #drawCanvas, #svCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .guide-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .guide-layer svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* 一般模式底部按鈕區 */
+    #normalBottomControls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .normal-tool-trigger-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    #normalOpenToolboxBtn {
+      flex: 1;
+      min-height: 48px;
+      padding: 8px 16px;
+      border-radius: 16px;
+      background-color: #1e293b;
+      color: #ffffff;
+      font-size: 17px;
+      font-weight: 800;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    #normalOpenToolboxBtn:hover {
+      background-color: #334155;
+    }
+
+    .active-color-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      display: inline-block;
+      background-color: #ef4444;
+      flex-shrink: 0;
+    }
+
+    #activeToolBadgeText {
+      font-size: 15px;
+      font-weight: 700;
+      color: #7dd3fc;
+    }
+
+    #releaseToTankBtn {
+      width: 100%;
+      min-height: 52px;
+      padding: 12px 16px;
+      border-radius: 16px;
+      background: linear-gradient(to right, #0ea5e9, #2563eb, #4f46e5);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 20px;
+      box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.32);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    #releaseToTankBtn:hover {
+      filter: brightness(1.06);
+    }
+    #releaseToTankBtn:active {
+      transform: scale(0.98);
+    }
+
+    /* ==================== 收合式浮動工具箱面板 ==================== */
+    #toolboxDrawer {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 60;
+      border-radius: 24px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+      border: 2px solid #38bdf8;
+      max-height: 68dvh;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      #toolboxDrawer {
+        left: auto;
+        right: 20px;
+        bottom: 20px;
+        width: 410px;
+      }
+    }
+
+    .toolbox-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .toolbox-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .paint-tool-btn {
+      min-height: 46px;
+      padding: 8px 6px;
+      border-radius: 16px;
+      border: 1px solid #cbd5e1;
+      background-color: #ffffff;
+      color: #1e293b;
+      font-size: 15px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.15s ease;
+    }
+
+    .toolbox-card {
+      background-color: #f1f5f9;
+      padding: 10px;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toolbox-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brush-preview-box {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background-color: #ffffff;
+      border: 1px solid #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* 大熱區滑桿 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+      min-height: 44px;
+      flex: 1;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 10px;
+      border-radius: 999px;
+      background: #cbd5e1;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #0284c7;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+      margin-top: -7px;
+    }
+
+    #hueSlider::-webkit-slider-runnable-track {
+      background: linear-gradient(to right,
+        #ff0000 0%,
+        #ffff00 17%,
+        #00ff00 33%,
+        #00ffff 50%,
+        #0000ff 67%,
+        #ff00ff 83%,
+        #ff0000 100%);
+    }
+
+    .swatch-grid {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .color-swatch-item {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 16px;
+      border: 2px solid #cbd5e1;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .swatch-active {
+      transform: scale(1.1);
+      box-shadow: 0 0 0 2px #ffffff, 0 0 0 5px #0284c7;
+    }
+
+    .gradient-rainbow-btn {
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 12px;
+      background: linear-gradient(to right, #ec4899, #fbbf24, #06b6d4);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 800;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    .sv-box-wrap {
+      position: relative;
+      width: 100%;
+      height: 132px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid #cbd5e1;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    #svReticle {
+      pointer-events: none;
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      margin-left: -10px;
+      margin-top: -10px;
+      border-radius: 999px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 2px #0f172a;
+    }
+
+    /* ==================== 圖鑑與佈置彈窗 ==================== */
+    .dialog-card {
+      width: 100%;
+      max-width: 672px;
+      border-radius: 24px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      max-height: 88dvh;
+    }
+
+    .modal-footer {
+      padding: 12px 16px;
+      background-color: #f1f5f9;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    #galleryGrid {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      flex: 1;
+      min-height: 200px;
+    }
+    @media (min-width: 640px) {
+      #galleryGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .fish-card {
+      background-color: #ffffff;
+      border-radius: 16px;
+      border: 1px solid #e2e8f0;
+      padding: 12px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .fish-card-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .fish-thumb-box {
+      width: 80px;
+      height: 64px;
+      border-radius: 12px;
+      background-color: #e0f2fe;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      flex-shrink: 0;
+    }
+    .fish-thumb-box img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      background-color: #e2e8f0;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      transition: width 0.3s ease;
+    }
+    .fill-amber { background-color: #f59e0b; }
+    .fill-emerald { background-color: #10b981; }
+    .fill-sky { background-color: #0ea5e9; }
+
+    .decor-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
+    }
+
+    .builtin-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (min-width: 640px) {
+      .builtin-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .builtin-card {
+      min-height: 68px;
+      padding: 12px;
+      border-radius: 16px;
+      background-color: #ffffff;
+      border: 2px solid #e2e8f0;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .builtin-card:hover {
+      background-color: #ecfdf5;
+      border-color: #34d399;
+    }
+
+    .custom-decor-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (min-width: 640px) {
+      .custom-decor-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .custom-decor-card {
+      padding: 10px;
+      border-radius: 16px;
+      background-color: #ffffff;
+      border: 2px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .custom-decor-card:hover {
+      border-color: #34d399;
+    }
+    .custom-decor-card img {
+      width: 80px;
+      height: 80px;
+      object-fit: contain;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.95) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== 全螢幕動態海底魚缸畫布 ==================== -->
+  <canvas id="aquariumCanvas"></canvas>
+
+  <!-- ==================== 頂部浮動操作列 (HUD) ==================== -->
+  <header id="topHud">
+    <div class="hud-group">
+      <button id="themeToggleBtn" type="button" class="glass-hud hud-btn">
+        <span id="themeBtnIcon">☀️</span>
+        <span id="themeBtnLabel">陽光珊瑚礁</span>
+      </button>
+
+      <button id="cleanModeBtn" type="button" class="glass-hud hud-btn">
+        <span>🧼</span>
+        <span id="waterQualityText">水質 100%</span>
+      </button>
+
+      <button id="playModeBtn" type="button" class="glass-hud hud-btn">
+        <span>🎾</span>
+        <span>逗魚</span>
+      </button>
+    </div>
+
+    <div class="hud-group">
+      <button id="openDecorBtn" type="button" class="glass-hud hud-btn">
+        <span>🪴</span>
+        <span>佈置魚缸</span>
+      </button>
+
+      <button id="openGalleryBtn" type="button" class="glass-hud hud-btn">
+        <span>🐟</span>
+        <span>魚群圖鑑</span>
+        <span id="fishCountBadge" class="fish-badge">0</span>
+      </button>
+
+      <button id="openDrawBtn" type="button">
+        <span>🎨</span>
+        <span>彩繪工作台</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 清潔模式整合控制列 ==================== -->
+  <div id="cleanModeBar" class="mode-subbar-wrap hidden">
+    <div class="glass-panel clean-bar-card">
+      <div class="clean-bar-text">
+        🧽 用手指在魚缸玻璃滑動擦除青苔！
+      </div>
+      <div class="clean-bar-actions">
+        <button id="quickWaterChangeBtn" type="button" class="btn-base btn-sky" style="font-weight:800;">
+          💧 一鍵換水
+        </button>
+        <button id="exitCleanModeBtn" type="button" class="btn-base btn-slate" style="font-weight:800;">
+          ✕ 完成清潔
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 🎾 逗魚互動玩具箱控制列 ==================== -->
+  <div id="playModeBar" class="mode-subbar-wrap hidden">
+    <div class="glass-panel play-bar-card">
+      <button type="button" data-toy="light" class="toy-btn btn-base btn-outline tool-btn-active">
+        ✨ 魔法光點
+      </button>
+      <button type="button" data-toy="bubble" class="toy-btn btn-base btn-outline">
+        🫧 泡泡機
+      </button>
+      <button type="button" id="toggleBallBtn" class="btn-base btn-outline">
+        🏐 放入玩具球
+      </button>
+      <button type="button" data-toy="pet" class="toy-btn btn-base btn-outline">
+        💕 溫柔摸魚
+      </button>
+      <button type="button" id="whistleBtn" class="btn-base btn-amber">
+        📣 集合哨
+      </button>
+      <button type="button" id="exitPlayModeBtn" class="btn-base btn-slate" style="font-weight:800;">
+        ✕ 結束逗魚
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 佈置魚缸浮動操控列（選中已放置裝飾時顯示） ==================== -->
+  <div id="decorEditHud" class="hidden">
+    <div class="glass-panel decor-hud-card">
+      <span id="selectedDecorTitle" style="font-size:16px; font-weight:800; color:#1e293b; padding:0 8px;">已選取裝飾</span>
+      <button id="decorScaleUpBtn" type="button" class="btn-base btn-emerald">
+        ➕ 放大
+      </button>
+      <button id="decorScaleDownBtn" type="button" class="btn-base btn-emerald">
+        ➖ 縮小
+      </button>
+      <button id="decorRemoveBtn" type="button" class="btn-base btn-rose">
+        🗑️ 移除
+      </button>
+      <button id="finishDecorLayoutBtn" type="button" class="btn-base btn-slate" style="font-weight:800;">
+        ✓ 完成擺放
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 底部飼料選擇快捷列 ==================== -->
+  <div id="feedBar">
+    <div id="feedBarInner" class="glass-hud"></div>
+  </div>
+
+  <!-- ==================== 統一懸浮提示訊息 (Toast) ==================== -->
+  <div id="toastContainer"></div>
+
+  <!-- ==================== 彈出視窗一：升級版繪畫工作台（支援一般視窗 / 全螢幕畫布 + 收合式工具箱） ==================== -->
+  <div id="drawModal" class="modal-backdrop hidden">
+    <div id="drawPanelCard" class="glass-panel animate-pop">
+
+      <!-- 【一般視窗模式】頂部標題列 -->
+      <div id="normalDrawHeader" class="modal-header header-sky">
+        <div class="modal-title-group">
+          <span style="font-size:24px;">🎨</span>
+          <h2>彩繪工作台</h2>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button id="enterFullscreenDrawBtn" type="button" class="btn-icon-close" style="padding:8px 14px; font-size:16px; gap:6px;">
+            <span>⛶</span>
+            <span>全螢幕畫</span>
+          </button>
+          <button id="closeDrawBtn" type="button" aria-label="關閉工作台" class="btn-icon-close">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- 【全螢幕模式】極簡懸浮頂部列 -->
+      <div id="fullscreenDrawHeader" class="hidden">
+        <div class="fs-header-group">
+          <button id="exitFullscreenDrawBtn" type="button" class="fs-dark-btn">
+            <span>🗗</span>
+            <span>縮小視窗</span>
+          </button>
+          <div class="fs-mode-group">
+            <button type="button" data-draw-mode="fish" class="fs-mode-tab tool-btn-active">
+              🐟 魚
+            </button>
+            <button type="button" data-draw-mode="food" class="fs-mode-tab">
+              🍪 飼料
+            </button>
+            <button type="button" data-draw-mode="decor" class="fs-mode-tab">
+              🏰 裝飾
+            </button>
+          </div>
+        </div>
+
+        <div class="fs-header-group">
+          <button id="fsUndoBtn" type="button" class="fs-dark-btn">
+            ↩️ 上一步
+          </button>
+          <button id="fsOpenToolboxBtn" type="button" class="btn-base btn-sky" style="font-weight:800; border:1px solid rgba(125,211,252,0.4);">
+            <span>🛠️ 工具</span>
+            <span class="active-color-dot"></span>
+          </button>
+          <button id="fsConfirmDrawBtn" type="button" class="btn-base" style="background:linear-gradient(to right,#fbbf24,#f97316); color:#020617; font-size:17px; font-weight:800; padding:8px 16px;">
+            ✨ 完成放入
+          </button>
+        </div>
+      </div>
+
+      <!-- 工作台主要內容區 -->
+      <div id="drawBodyArea" class="scrollable-panel">
+
+        <!-- 【一般視窗模式】頂部三模式切換分頁 -->
+        <div id="normalModeTabs">
+          <button type="button" data-draw-mode="fish" class="mode-tab tool-btn-active">
+            🐟 畫新魚
+          </button>
+          <button type="button" data-draw-mode="food" class="mode-tab">
+            🍪 畫專屬飼料
+          </button>
+          <button type="button" data-draw-mode="decor" class="mode-tab">
+            🏰 畫魚缸裝飾
+          </button>
+        </div>
+
+        <!-- 魚名輸入列（僅「🐟 畫新魚」模式顯示） -->
+        <div id="fishNameRow">
+          <input id="fishNameInput" type="text" maxlength="12" placeholder="輸入小魚名字（留空自動隨機命名）" />
+        </div>
+
+        <!-- 畫布中央舞台區（底層固定 800×600 高畫質，CSS 等比例縮放絕不清空） -->
+        <div id="canvasStageOuter">
+          <div id="canvasAspectBox" class="normal-canvas-box checkerboard">
+            <canvas id="drawCanvas" width="800" height="600"></canvas>
+
+            <!-- 模式一參考線：魚頭朝右、魚尾朝左 -->
+            <div id="guideFish" class="guide-layer">
+              <svg viewBox="0 0 800 600">
+                <line x1="50" y1="300" x2="750" y2="300" stroke="#0284c7" stroke-width="3" stroke-dasharray="10,10" opacity="0.45" />
+                <path d="M 220 300 C 290 150, 530 130, 680 300 C 530 470, 290 450, 220 300 Z"
+                      fill="rgba(14, 165, 233, 0.06)" stroke="#0284c7" stroke-width="4" stroke-dasharray="14,10" opacity="0.72" />
+                <path d="M 224 300 L 104 190 C 130 260, 130 340, 104 410 Z"
+                      fill="rgba(14, 165, 233, 0.06)" stroke="#0284c7" stroke-width="4" stroke-dasharray="12,10" opacity="0.72" />
+                <path d="M 370 184 Q 430 110 490 188" fill="none" stroke="#0284c7" stroke-width="3.5" stroke-dasharray="10,8" opacity="0.58" />
+                <path d="M 380 416 Q 430 480 480 412" fill="none" stroke="#0284c7" stroke-width="3.5" stroke-dasharray="10,8" opacity="0.58" />
+                <circle cx="584" cy="260" r="22" fill="none" stroke="#0284c7" stroke-width="3.5" stroke-dasharray="8,6" opacity="0.75" />
+                <circle cx="590" cy="260" r="6" fill="#0284c7" opacity="0.65" />
+                <g font-family="sans-serif" font-weight="bold" font-size="24" fill="#0369a1">
+                  <rect x="24" y="24" width="210" height="44" rx="22" fill="rgba(255,255,255,0.9)" />
+                  <text x="129" y="53" text-anchor="middle">← 魚尾朝左</text>
+                  <rect x="566" y="24" width="210" height="44" rx="22" fill="rgba(255,255,255,0.9)" />
+                  <text x="671" y="53" text-anchor="middle">魚頭朝右 →</text>
+                </g>
+              </svg>
+            </div>
+
+            <!-- 模式二參考線：畫專屬飼料（置中虛線圓形大小參考框） -->
+            <div id="guideFood" class="guide-layer hidden">
+              <svg viewBox="0 0 800 600">
+                <circle cx="400" cy="300" r="150" fill="rgba(245, 158, 11, 0.06)" stroke="#d97706" stroke-width="4" stroke-dasharray="14,10" opacity="0.8" />
+                <circle cx="400" cy="300" r="95" fill="none" stroke="#d97706" stroke-width="2.5" stroke-dasharray="8,8" opacity="0.45" />
+                <rect x="210" y="34" width="380" height="46" rx="23" fill="rgba(255,255,255,0.92)" />
+                <text x="400" y="64" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="23" fill="#b45309">
+                  🍪 在圓圈內畫美味飼料（會自動縮小）
+                </text>
+              </svg>
+            </div>
+
+            <!-- 模式三參考線：畫魚缸裝飾（底部沙地對齊虛線） -->
+            <div id="guideDecor" class="guide-layer hidden">
+              <svg viewBox="0 0 800 600">
+                <rect x="40" y="510" width="720" height="60" rx="16" fill="rgba(234, 179, 8, 0.14)" />
+                <line x1="40" y1="510" x2="760" y2="510" stroke="#059669" stroke-width="4" stroke-dasharray="16,10" opacity="0.85" />
+                <rect x="200" y="34" width="400" height="46" rx="23" fill="rgba(255,255,255,0.92)" />
+                <text x="400" y="64" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="23" fill="#047857">
+                  🏰 裝飾底部請對齊下方沙地虛線
+                </text>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- 【一般視窗模式】精簡工具喚起列 + 主確認按鈕（工具箱預設收合） -->
+        <div id="normalBottomControls">
+          <div class="normal-tool-trigger-row">
+            <button id="normalOpenToolboxBtn" type="button">
+              <span>🛠️ 繪圖工具</span>
+              <span class="active-color-dot"></span>
+              <span id="activeToolBadgeText">（畫筆）</span>
+            </button>
+
+            <button id="normalUndoBtn" type="button" class="btn-base btn-soft-slate" style="min-height:48px; padding:8px 16px;">
+              ↩️ 上一步
+            </button>
+          </div>
+
+          <button id="releaseToTankBtn" type="button">
+            <span id="releaseBtnText">✨ 放進魚缸！</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 收合式浮動工具箱面板（點擊「🛠️ 繪圖工具」才展開） ==================== -->
+    <div id="toolboxDrawer" class="glass-panel scrollable-panel animate-pop hidden">
+      <div class="toolbox-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:20px;">🛠️</span>
+          <span style="font-weight:800; font-size:18px; color:#1e293b;">繪圖工具箱</span>
+          <span class="active-color-dot" style="border-color:#94a3b8;"></span>
+        </div>
+        <button id="closeToolboxBtn" type="button" class="btn-base btn-slate" style="font-weight:800;">
+          <span>✕</span>
+          <span>收起工具</span>
+        </button>
+      </div>
+
+      <!-- 小畫家 8 大工具網格 -->
+      <div class="toolbox-grid">
+        <button type="button" data-tool="brush" class="paint-tool-btn tool-btn-active">🖌️ 畫筆</button>
+        <button type="button" data-tool="bucket" class="paint-tool-btn">🪣 油漆桶</button>
+        <button type="button" data-tool="line" class="paint-tool-btn">📏 直線</button>
+        <button type="button" data-tool="rect" class="paint-tool-btn">⬜ 矩形</button>
+        <button type="button" data-tool="ellipse" class="paint-tool-btn">⭕ 圓形</button>
+        <button type="button" data-tool="spray" class="paint-tool-btn">💨 噴槍</button>
+        <button type="button" data-tool="eraser" class="paint-tool-btn">🧹 橡皮擦</button>
+        <button id="toolboxUndoBtn" type="button" class="btn-base btn-soft-slate" style="font-size:15px; padding:8px 6px;">↩️ 上一步</button>
+      </div>
+
+      <!-- 筆刷粗細滑桿 + 空心／實心切換 -->
+      <div class="toolbox-card">
+        <div class="toolbox-row">
+          <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:175px;">
+            <span style="font-size:16px; font-weight:700; color:#334155; white-space:nowrap;">粗細</span>
+            <input id="brushSizeSlider" type="range" min="4" max="48" value="14" />
+            <div class="brush-preview-box">
+              <span id="brushPreviewDot" style="border-radius:999px; background-color:#ef4444; display:block; width:14px; height:14px;"></span>
+            </div>
+          </div>
+
+          <button id="shapeFillToggleBtn" type="button" class="btn-base btn-outline" style="font-size:15px; padding:8px 12px;">
+            ⬜ 形狀：空心
+          </button>
+        </div>
+      </div>
+
+      <!-- 12 顆常用大色票 + 自訂色格 + 2D 拉色塊調色盤 -->
+      <div class="toolbox-card">
+        <div class="toolbox-row">
+          <span style="font-size:16px; font-weight:700; color:#334155;">常用色票與自訂色</span>
+          <button id="toggle2DPickerBtn" type="button" class="gradient-rainbow-btn">
+            🎨 2D 拉色塊調色盤
+          </button>
+        </div>
+
+        <div id="colorSwatches" class="swatch-grid"></div>
+
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:6px; border-top:1px solid #e2e8f0;">
+          <span style="font-size:15px; font-weight:700; color:#475569;">自訂色格：</span>
+          <div id="customColorSlots" class="swatch-grid"></div>
+        </div>
+
+        <div id="picker2DPanel" class="hidden" style="padding-top:8px; border-top:1px solid #e2e8f0; display:flex; flex-direction:column; gap:8px;">
+          <div class="sv-box-wrap">
+            <canvas id="svCanvas" width="320" height="132"></canvas>
+            <div id="svReticle" style="left: 90%; top: 10%;"></div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:15px; font-weight:700; color:#334155; white-space:nowrap;">色相</span>
+            <input id="hueSlider" type="range" min="0" max="360" value="0" />
+            <button id="saveCustomSlotBtn" type="button" class="btn-base btn-sky" style="font-size:15px; padding:6px 12px; flex-shrink:0;">
+              ＋ 存進色格
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 參考線開關 + 清空畫布 -->
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding-top:4px;">
+        <button id="toggleGuideBtn" type="button" class="btn-base btn-soft-sky" style="flex:1; min-height:46px;">
+          👁️ 參考線：開
+        </button>
+        <button id="clearCanvasBtn" type="button" class="btn-base btn-soft-rose" style="flex:1; min-height:46px;">
+          🗑️ 清空畫布
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈出視窗二：我的魚群圖鑑（含飽足度進度條） ==================== -->
+  <div id="galleryModal" class="modal-backdrop hidden">
+    <div class="glass-panel dialog-card animate-pop">
+      <div class="modal-header header-cyan">
+        <div class="modal-title-group">
+          <span style="font-size:24px;">🐟</span>
+          <h2>我的魚群圖鑑</h2>
+          <span id="galleryCountText" style="font-size:15px; background:rgba(255,255,255,0.2); padding:2px 10px; border-radius:999px; font-weight:700;">共 0 隻</span>
+        </div>
+        <button id="closeGalleryBtn" type="button" class="btn-icon-close">
+          ✕
+        </button>
+      </div>
+
+      <div id="galleryGrid" class="scrollable-panel"></div>
+
+      <div class="modal-footer">
+        <button id="clearAllFishBtn" type="button" class="btn-base btn-soft-rose" style="min-height:46px;">
+          🌊 一鍵清空魚缸
+        </button>
+        <button id="galleryDrawNewBtn" type="button" class="btn-base btn-sky" style="min-height:46px; font-size:17px; font-weight:800;">
+          🎨 再畫一隻新魚
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈出視窗三：🪴 佈置魚缸面板 ==================== -->
+  <div id="decorModal" class="modal-backdrop hidden">
+    <div class="glass-panel dialog-card animate-pop">
+      <div class="modal-header header-emerald">
+        <div class="modal-title-group">
+          <span style="font-size:24px;">🪴</span>
+          <h2>佈置魚缸裝飾</h2>
+        </div>
+        <button id="closeDecorBtn" type="button" class="btn-icon-close">
+          ✕
+        </button>
+      </div>
+
+      <div class="scrollable-panel decor-body">
+        <div>
+          <h3 style="margin:0 0 8px 0; font-size:17px; font-weight:800; color:#1e293b;">✨ 內建精選裝飾（點擊放進魚缸）</h3>
+          <div id="builtinDecorGrid" class="builtin-grid"></div>
+        </div>
+
+        <div>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+            <h3 style="margin:0; font-size:17px; font-weight:800; color:#1e293b;">🎨 我的手繪裝飾（最多 8 款）</h3>
+            <button id="drawNewDecorShortcutBtn" type="button" class="btn-base btn-emerald" style="font-size:16px;">
+              ＋ 手繪新裝飾
+            </button>
+          </div>
+          <div id="customDecorGrid" class="custom-decor-grid"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="enterLayoutDragBtn" type="button" class="btn-base btn-amber" style="min-height:46px;">
+          ✋ 進入拖曳移動模式
+        </button>
+        <button id="closeDecorFooterBtn" type="button" class="btn-base btn-slate" style="min-height:46px;">
+          完成
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =========================================================================
+         一、PWA 全螢幕 App 化（單檔離屏 Canvas 圖示 + Blob Manifest + Service Worker）
+         ========================================================================= */
+      (function initSingleFilePWA() {
+        try {
+          const iconCanvas = document.createElement('canvas');
+          iconCanvas.width = 192;
+          iconCanvas.height = 192;
+          const ic = iconCanvas.getContext('2d');
+
+          const bgGrad = ic.createLinearGradient(0, 0, 0, 192);
+          bgGrad.addColorStop(0, '#0ea5e9');
+          bgGrad.addColorStop(1, '#0f172a');
+          ic.fillStyle = bgGrad;
+          ic.beginPath();
+          ic.roundRect(0, 0, 192, 192, 42);
+          ic.fill();
+
+          ic.fillStyle = '#fb923c';
+          ic.beginPath();
+          ic.moveTo(58, 96);
+          ic.lineTo(28, 66);
+          ic.quadraticCurveTo(38, 96, 28, 126);
+          ic.closePath();
+          ic.fill();
+
+          ic.beginPath();
+          ic.ellipse(106, 96, 54, 38, 0, 0, Math.PI * 2);
+          ic.fill();
+
+          ic.fillStyle = '#ffffff';
+          ic.beginPath();
+          ic.arc(134, 86, 9, 0, Math.PI * 2);
+          ic.fill();
+          ic.fillStyle = '#0f172a';
+          ic.beginPath();
+          ic.arc(136, 86, 4.5, 0, Math.PI * 2);
+          ic.fill();
+
+          const iconDataUrl = iconCanvas.toDataURL('image/png');
+
+          const appleLink = document.createElement('link');
+          appleLink.rel = 'apple-touch-icon';
+          appleLink.href = iconDataUrl;
+          document.head.appendChild(appleLink);
+
+          const favLink = document.createElement('link');
+          favLink.rel = 'icon';
+          favLink.type = 'image/png';
+          favLink.href = iconDataUrl;
+          document.head.appendChild(favLink);
+
+          const manifestObj = {
+            name: '彩繪水族箱',
+            short_name: '彩繪水族箱',
+            description: '互動彩繪水族箱養成網頁遊戲',
+            start_url: '.',
+            display: 'standalone',
+            background_color: '#0f172a',
+            theme_color: '#0f172a',
+            icons: [
+              { src: iconDataUrl, sizes: '192x192', type: 'image/png' }
+            ]
+          };
+          const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+          const manifestUrl = URL.createObjectURL(manifestBlob);
+          const manifestLink = document.createElement('link');
+          manifestLink.rel = 'manifest';
+          manifestLink.href = manifestUrl;
+          document.head.appendChild(manifestLink);
+        } catch (err) {}
+
+       try {
+          if (
+            'serviceWorker' in navigator &&
+            (window.location.protocol === 'http:' || window.location.protocol === 'https:')
+          ) {
+            navigator.serviceWorker.register('./sw.js').catch(() => {});
+          }
+        } catch (err) {}
+      })();
+        } catch (err) {}
+      })();
+
+      /* =========================================================================
+         二、觸控滑動與雙指縮放鎖定（允許 .scrollable-panel 內部正常滑動）
+         ========================================================================= */
+      document.addEventListener('touchmove', (e) => {
+        if (!e.target.closest('.scrollable-panel')) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+
+      ['gesturestart', 'gesturechange', 'gestureend'].forEach((evt) => {
+        document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+      });
+
+      /* =========================================================================
+         三、全域常數與狀態管理
+         ========================================================================= */
+      const KEYS = {
+        FISHES: 'sa_v3_fishes',
+        FOODS: 'sa_v3_foods',
+        CUSTOM_DECORS: 'sa_v3_custom_decors',
+        PLACED_DECORS: 'sa_v3_placed_decors',
+        THEME: 'sa_v3_theme',
+        DIRTINESS: 'sa_v3_dirtiness',
+        CUSTOM_COLORS: 'sa_v3_custom_colors'
+      };
+
+      const RANDOM_NAMES = [
+        '小藍', '泡泡', '橘子', '閃電', '波波', '珍珠', '檸檬', '果凍',
+        '斑斑', '悠悠', '糖果', '星星', '布丁', '小花', '雲朵', '珊瑚'
+      ];
+
+      const PRESET_COLORS = [
+        '#ef4444', '#f97316', '#facc15', '#22c55e',
+        '#10b981', '#06b6d4', '#3b82f6', '#6366f1',
+        '#a855f7', '#ec4899', '#1e293b', '#ffffff'
+      ];
+
+      const THEMES = {
+        reef: {
+          icon: '☀️',
+          name: '陽光珊瑚礁',
+          water: ['#38bdf8', '#0284c7', '#0369a1', '#082f49'],
+          sand: ['#fde68a', '#eab308', '#ca8a04'],
+          glow: 0
+        },
+        abyss: {
+          icon: '🌌',
+          name: '深海發光夜',
+          water: ['#1e1b4b', '#0f172a', '#090d16', '#02040a'],
+          sand: ['#334155', '#1e293b', '#0f172a'],
+          glow: 18
+        },
+        pastel: {
+          icon: '🌸',
+          name: '夢幻粉彩海',
+          water: ['#f5d0fe', '#e879f9', '#93c5fd', '#6366f1'],
+          sand: ['#fce7f3', '#fbcfe8', '#f9a8d4'],
+          glow: 6
+        },
+        koi: {
+          icon: '🎋',
+          name: '日式錦鯉池',
+          water: ['#6ee7b7', '#10b981', '#047857', '#064e3b'],
+          sand: ['#d6d3d1', '#a8a29e', '#78716c'],
+          glow: 0
+        }
+      };
+      const THEME_ORDER = ['reef', 'abyss', 'pastel', 'koi'];
+
+      const BUILTIN_DECORS = [
+        { type: 'seaweed', name: '🌿 搖擺海草叢', desc: '隨水流正弦波搖擺' },
+        { type: 'house', name: '🏠 海底小房屋', desc: '煙囪偶爾冒出小氣泡' },
+        { type: 'coral', name: '🪸 彩色珊瑚', desc: '繽紛海底珊瑚礁' },
+        { type: 'shell', name: '🐚 珍珠貝殼', desc: '閃亮珍珠貝殼' },
+        { type: 'anchor', name: '⚓ 迷你船錨', desc: '復古沉船小船錨' }
+      ];
+
+      const aquariumCanvas = document.getElementById('aquariumCanvas');
+      const ctx = aquariumCanvas.getContext('2d');
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      let currentTheme = localStorage.getItem(KEYS.THEME) || 'reef';
+      if (!THEMES[currentTheme]) currentTheme = 'reef';
+
+      let dirtiness = Math.max(0, Math.min(100, parseFloat(localStorage.getItem(KEYS.DIRTINESS)) || 0));
+      let fishes = [];
+      let customFoods = [];
+      let selectedFoodId = 'default';
+      let pellets = [];
+      let customDecorTemplates = [];
+      let placedDecorations = [];
+      let selectedDecorId = null;
+
+      let isCleanMode = false;
+      let isPlayMode = false;
+      let isDecorLayoutMode = false;
+      let activeToy = 'light';
+      let toyBall = null;
+
+      let bgBubbles = [];
+      let planktonStars = [];
+      let lilyPads = [];
+      let pebbles = [];
+      let algaeSpots = [];
+      let playBubbles = [];
+      let magicSparks = [];
+      let ripples = [];
+      let particles = [];
+      let fishInfoBanner = null;
+      let spongeCursor = null;
+
+      let pointerDown = false;
+      let pointerX = 0;
+      let pointerY = 0;
+      let lastPointerX = 0;
+      let lastPointerY = 0;
+      let lastWaterTapTime = 0;
+      let draggingDecor = null;
+      let dragOffsetX = 0;
+      let dragOffsetY = 0;
+
+      /* =========================================================================
+         四、Toast 統一動態安全定位（永不遮擋頂部與模式工具列）
+         ========================================================================= */
+      function updateToastSafeOffset() {
+        const toastContainer = document.getElementById('toastContainer');
+        const topHud = document.getElementById('topHud');
+        const cleanBar = document.getElementById('cleanModeBar');
+        const playBar = document.getElementById('playModeBar');
+
+        const hudRect = topHud.getBoundingClientRect();
+        let bottomEdge = hudRect.bottom;
+
+        if (!cleanBar.classList.contains('hidden')) {
+          cleanBar.style.top = `${hudRect.bottom + 8}px`;
+          bottomEdge = cleanBar.getBoundingClientRect().bottom;
+        }
+        if (!playBar.classList.contains('hidden')) {
+          playBar.style.top = `${hudRect.bottom + 8}px`;
+          bottomEdge = playBar.getBoundingClientRect().bottom;
+        }
+
+        toastContainer.style.top = `${Math.round(bottomEdge + 16)}px`;
+      }
+
+      let toastTimer = null;
+      function showToast(msg, tone = 'dark') {
+        const container = document.getElementById('toastContainer');
+        updateToastSafeOffset();
+        container.innerHTML = '';
+        if (toastTimer) clearTimeout(toastTimer);
+
+        const el = document.createElement('div');
+        const toneClass = tone === 'warn'
+          ? 'toast-warn'
+          : tone === 'good'
+          ? 'toast-good'
+          : 'toast-dark';
+
+        el.className = `toast-pill ${toneClass} animate-pop`;
+        el.textContent = msg;
+        container.appendChild(el);
+
+        toastTimer = setTimeout(() => {
+          el.remove();
+        }, 2400);
+      }
+
+      /* =========================================================================
+         五、魚缸環境初始化與 4 大主題繪製
+         ========================================================================= */
+      function initAquariumEnvironment() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        aquariumCanvas.width = Math.floor(width * dpr);
+        aquariumCanvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const sandY = height - Math.max(62, height * 0.09);
+
+        pebbles = [];
+        const pebbleCount = Math.floor(width / 32);
+        for (let i = 0; i < pebbleCount; i++) {
+          pebbles.push({
+            x: Math.random() * width,
+            y: sandY + 12 + Math.random() * (height - sandY - 16),
+            rx: 5 + Math.random() * 9,
+            ry: 3 + Math.random() * 5,
+            shade: Math.random()
+          });
+        }
+
+        if (bgBubbles.length === 0) {
+          for (let i = 0; i < 28; i++) {
+            bgBubbles.push({
+              x: Math.random() * width,
+              y: Math.random() * height,
+              r: 2.5 + Math.random() * 5,
+              vy: 20 + Math.random() * 32,
+              phase: Math.random() * Math.PI * 2,
+              isHeart: i % 4 === 0
+            });
+          }
+        }
+
+        if (planktonStars.length === 0) {
+          for (let i = 0; i < 45; i++) {
+            planktonStars.push({
+              x: Math.random() * width,
+              y: Math.random() * height * 0.88,
+              r: 1.2 + Math.random() * 2.4,
+              phase: Math.random() * Math.PI * 2,
+              speed: 0.8 + Math.random() * 1.6
+            });
+          }
+        }
+
+        if (lilyPads.length === 0) {
+          const padCount = Math.max(4, Math.floor(width / 220));
+          for (let i = 0; i < padCount; i++) {
+            lilyPads.push({
+              x: 90 + (width - 180) * (i / Math.max(1, padCount - 1)),
+              y: 44 + (i % 2) * 22,
+              r: 34 + Math.random() * 16,
+              rot: Math.random() * Math.PI * 2,
+              phase: Math.random() * Math.PI * 2,
+              hasFlower: i % 2 === 0
+            });
+          }
+        }
+
+        if (algaeSpots.length === 0) {
+          for (let i = 0; i < 36; i++) {
+            algaeSpots.push({
+              x: Math.random() * width,
+              y: 60 + Math.random() * (height - 110),
+              r: 26 + Math.random() * 38,
+              seed: Math.random() * Math.PI * 2
+            });
+          }
+        }
+
+        updateToastSafeOffset();
+      }
+
+      function drawAquariumBackground(time) {
+        const theme = THEMES[currentTheme];
+        const sandY = height - Math.max(62, height * 0.09);
+
+        const grad = ctx.createLinearGradient(0, 0, 0, height);
+        grad.addColorStop(0, theme.water[0]);
+        grad.addColorStop(0.28, theme.water[1]);
+        grad.addColorStop(0.7, theme.water[2]);
+        grad.addColorStop(1, theme.water[3]);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+
+        if (currentTheme === 'reef') {
+          ctx.save();
+          for (let i = 0; i < 6; i++) {
+            const topX = (width / 5) * i + Math.sin(time * 0.4 + i) * 40;
+            const rayGrad = ctx.createLinearGradient(topX, 0, topX + 50, height * 0.78);
+            rayGrad.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+            rayGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = rayGrad;
+            ctx.beginPath();
+            ctx.moveTo(topX - 24, 0);
+            ctx.lineTo(topX + 24, 0);
+            ctx.lineTo(topX + 120, height * 0.78);
+            ctx.lineTo(topX - 40, height * 0.78);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        } else if (currentTheme === 'abyss') {
+          ctx.save();
+          for (const st of planktonStars) {
+            const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(time * st.speed + st.phase));
+            ctx.fillStyle = `rgba(125, 211, 252, ${alpha})`;
+            ctx.shadowColor = '#38bdf8';
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(st.x + Math.sin(time * 0.4 + st.phase) * 8, st.y, st.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        } else if (currentTheme === 'pastel') {
+          ctx.save();
+          const shimmer = ctx.createLinearGradient(0, 0, width, height * 0.6);
+          shimmer.addColorStop(0, 'rgba(255, 255, 255, 0.18)');
+          shimmer.addColorStop(0.5, 'rgba(253, 242, 248, 0.06)');
+          shimmer.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = shimmer;
+          ctx.fillRect(0, 0, width, height * 0.6);
+          ctx.restore();
+        } else if (currentTheme === 'koi') {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+          ctx.lineWidth = 2;
+          for (let r = 0; r < 4; r++) {
+            const rx = width * (0.2 + r * 0.2) + Math.sin(time * 0.5 + r) * 25;
+            const ry = height * 0.25 + r * 45;
+            const radius = 55 + Math.sin(time * 1.2 + r * 2) * 14;
+            ctx.beginPath();
+            ctx.ellipse(rx, ry, radius * 1.8, radius * 0.5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          for (const pad of lilyPads) {
+            const px = pad.x + Math.sin(time * 0.7 + pad.phase) * 12;
+            const py = pad.y + Math.cos(time * 0.6 + pad.phase) * 4;
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(pad.rot + Math.sin(time * 0.5 + pad.phase) * 0.08);
+            ctx.fillStyle = 'rgba(22, 163, 74, 0.42)';
+            ctx.strokeStyle = 'rgba(187, 247, 208, 0.55)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, pad.r, 0.25, Math.PI * 2 - 0.25);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            if (pad.hasFlower) {
+              ctx.fillStyle = 'rgba(251, 207, 232, 0.85)';
+              for (let p = 0; p < 6; p++) {
+                ctx.rotate(Math.PI / 3);
+                ctx.beginPath();
+                ctx.ellipse(9, 0, 8, 4, 0, 0, Math.PI * 2);
+                ctx.fill();
+              }
+              ctx.fillStyle = '#fde047';
+              ctx.beginPath();
+              ctx.arc(0, 0, 4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+          ctx.restore();
+        }
+
+        const sandGrad = ctx.createLinearGradient(0, sandY - 8, 0, height);
+        sandGrad.addColorStop(0, theme.sand[0]);
+        sandGrad.addColorStop(0.5, theme.sand[1]);
+        sandGrad.addColorStop(1, theme.sand[2]);
+        ctx.fillStyle = sandGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, height);
+        for (let x = 0; x <= width; x += 28) {
+          ctx.lineTo(x, sandY + Math.sin(x * 0.01) * 6);
+        }
+        ctx.lineTo(width, height);
+        ctx.closePath();
+        ctx.fill();
+
+        for (const pb of pebbles) {
+          ctx.fillStyle = currentTheme === 'koi'
+            ? (pb.shade > 0.5 ? 'rgba(255,255,255,0.28)' : 'rgba(41,37,36,0.28)')
+            : (pb.shade > 0.5 ? 'rgba(255,255,255,0.25)' : 'rgba(15,23,42,0.14)');
+          ctx.beginPath();
+          ctx.ellipse(pb.x, pb.y, pb.rx, pb.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      /* =========================================================================
+         六、魚缸裝飾品系統（5 款內建向量 + 8 款手繪自訂 + 拖曳縮放移除）
+         ========================================================================= */
+      function drawBuiltinVectorDecor(d, time) {
+        const s = d.scale || 1;
+        ctx.save();
+        ctx.translate(d.x, d.y);
+        ctx.scale(s, s);
+
+        if (currentTheme === 'abyss') {
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 16;
+        }
+
+        if (d.type === 'seaweed') {
+          const blades = [-18, -6, 7, 19];
+          blades.forEach((bx, idx) => {
+            ctx.strokeStyle = idx % 2 === 0 ? '#10b981' : '#059669';
+            ctx.lineCap = 'round';
+            let px = bx;
+            let py = 0;
+            const segs = 7;
+            const segH = 16 + (idx % 2) * 3;
+            for (let k = 1; k <= segs; k++) {
+              const ratio = k / segs;
+              const sway = Math.sin(time * 1.8 + d.phase + idx + k * 0.55) * (ratio * 18);
+              const nx = bx + sway;
+              const ny = -k * segH;
+              ctx.lineWidth = 11 * (1 - ratio * 0.55);
+              ctx.beginPath();
+              ctx.moveTo(px, py);
+              ctx.lineTo(nx, ny);
+              ctx.stroke();
+              px = nx;
+              py = ny;
+            }
+          });
+        } else if (d.type === 'house') {
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(18, -96, 14, 28);
+          ctx.fillStyle = '#fef3c7';
+          ctx.strokeStyle = '#92400e';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(-38, -66, 76, 66, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.moveTo(-48, -62);
+          ctx.lineTo(0, -104);
+          ctx.lineTo(48, -62);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(-14, -38, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#d97706';
+          ctx.beginPath();
+          ctx.roundRect(6, -38, 20, 38, [10, 10, 0, 0]);
+          ctx.fill();
+          ctx.stroke();
+        } else if (d.type === 'coral') {
+          ctx.strokeStyle = '#fb7185';
+          ctx.lineWidth = 11;
+          ctx.lineCap = 'round';
+          const paths = [
+            [[0, 0], [-24, -42], [-36, -72]],
+            [[-16, -28], [-6, -68]],
+            [[0, 0], [0, -84]],
+            [[0, -34], [24, -74]],
+            [[0, 0], [28, -46]]
+          ];
+          for (const pts of paths) {
+            ctx.beginPath();
+            ctx.moveTo(pts[0][0], pts[0][1]);
+            for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+            ctx.stroke();
+            const tip = pts[pts.length - 1];
+            ctx.fillStyle = '#fda4af';
+            ctx.beginPath();
+            ctx.arc(tip[0], tip[1], 6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (d.type === 'shell') {
+          ctx.fillStyle = '#f472b6';
+          ctx.strokeStyle = '#9d174d';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, -16, 36, Math.PI, 0);
+          ctx.quadraticCurveTo(22, 6, 0, 2);
+          ctx.quadraticCurveTo(-22, 6, -36, -16);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#fbcfe8';
+          ctx.beginPath();
+          ctx.ellipse(0, -12, 26, 13, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(0, -14, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (d.type === 'anchor') {
+          ctx.strokeStyle = '#475569';
+          ctx.lineWidth = 8;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(0, -78);
+          ctx.lineTo(0, -8);
+          ctx.moveTo(-22, -56);
+          ctx.lineTo(22, -56);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(0, -34, 28, 0.15 * Math.PI, 0.85 * Math.PI);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(0, -86, 9, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function updateAndDrawDecorations(dt, time) {
+        for (const d of placedDecorations) {
+          if (d.kind === 'builtin' && d.type === 'house') {
+            d.bubbleTimer = (d.bubbleTimer || 2) - dt;
+            if (d.bubbleTimer <= 0) {
+              d.bubbleTimer = 2.4 + Math.random() * 3.2;
+              particles.push({
+                type: 'bubble',
+                x: d.x + 25 * (d.scale || 1),
+                y: d.y - 98 * (d.scale || 1),
+                vx: (Math.random() - 0.5) * 10,
+                vy: -36 - Math.random() * 20,
+                r: 3.5,
+                life: 2.0,
+                maxLife: 2.0
+              });
+            }
+          }
+
+          if (d.kind === 'builtin') {
+            drawBuiltinVectorDecor(d, time);
+          } else if (d.kind === 'custom' && d.img) {
+            ctx.save();
+            ctx.translate(d.x, d.y);
+            ctx.scale(d.scale || 1, d.scale || 1);
+            if (currentTheme === 'abyss') {
+              ctx.shadowColor = '#38bdf8';
+              ctx.shadowBlur = 16;
+            }
+            ctx.drawImage(d.img, -d.img.width / 2, -d.img.height);
+            ctx.restore();
+          }
+
+          if (isDecorLayoutMode) {
+            const boxW = (d.kind === 'custom' && d.img ? d.img.width : 96) * (d.scale || 1);
+            const boxH = (d.kind === 'custom' && d.img ? d.img.height : 108) * (d.scale || 1);
+            const isSel = d.id === selectedDecorId;
+            ctx.save();
+            ctx.strokeStyle = isSel ? '#fde047' : 'rgba(255,255,255,0.65)';
+            ctx.lineWidth = isSel ? 3.5 : 2;
+            ctx.setLineDash([7, 5]);
+            ctx.strokeRect(d.x - boxW / 2 - 6, d.y - boxH - 6, boxW + 12, boxH + 12);
+            ctx.restore();
+          }
+        }
+      }
+
+      /* =========================================================================
+         七、魚群養成（飽足度 0~100、垂直切片正弦波擺尾、逗魚互動）
+         ========================================================================= */
+      class FishEntity {
+        constructor({ id, name, dataUrl, img, fullness = 70, spawnFromTop = false }) {
+          this.id = id;
+          this.name = name;
+          this.dataUrl = dataUrl;
+          this.img = img;
+          this.fullness = Math.max(0, Math.min(100, fullness));
+
+          const maxDim = Math.max(img.width, img.height);
+          const targetMax = 96 + Math.random() * 28;
+          const scale = targetMax / Math.max(1, maxDim);
+          this.dw = Math.max(36, img.width * scale);
+          this.dh = Math.max(26, img.height * scale);
+
+          const sandLimit = height - Math.max(85, height * 0.12);
+          if (spawnFromTop) {
+            this.x = width * 0.5 + (Math.random() - 0.5) * 140;
+            this.y = 85;
+          } else {
+            this.x = 75 + Math.random() * Math.max(100, width - 150);
+            this.y = 80 + Math.random() * Math.max(120, sandLimit - 100);
+          }
+
+          const dir = Math.random() > 0.35 ? 1 : -1;
+          this.baseSpeed = 54 + Math.random() * 24;
+          this.vx = dir * this.baseSpeed;
+          this.vy = (Math.random() - 0.5) * 18;
+          this.targetVx = this.vx;
+          this.targetVy = this.vy;
+
+          this.facingScaleX = dir;
+          this.targetDir = dir;
+          this.tiltAngle = 0;
+
+          this.swimPhase = Math.random() * Math.PI * 2;
+          this.bobPhase = Math.random() * Math.PI * 2;
+          this.wanderTimer = 1.5 + Math.random() * 3.0;
+          this.hungerEmojiTimer = 1.5 + Math.random() * 2.5;
+          this.spinTimer = 0;
+          this.petHappyTimer = 0;
+          this.gatherTarget = null;
+          this.gatherTimer = 0;
+        }
+
+        getMouthPosition() {
+          const sign = this.facingScaleX >= 0 ? 1 : -1;
+          return {
+            x: this.x + sign * (this.dw * 0.44),
+            y: this.y
+          };
+        }
+
+        update(dt) {
+          const topBound = 66;
+          const bottomBound = height - Math.max(82, height * 0.12);
+          const sideMargin = Math.max(55, this.dw * 0.55);
+
+          const isHungry = this.fullness < 40;
+          const isFull = this.fullness >= 90;
+          const speedFactor = this.petHappyTimer > 0
+            ? 0.35
+            : isHungry
+            ? 0.65
+            : 1.0;
+
+          if (this.petHappyTimer > 0) this.petHappyTimer -= dt;
+          if (this.spinTimer > 0) {
+            this.spinTimer -= dt;
+            this.facingScaleX = Math.cos(this.spinTimer * 16);
+            this.swimPhase += 16 * dt;
+            return;
+          }
+
+          this.hungerEmojiTimer -= dt;
+          if (this.hungerEmojiTimer <= 0) {
+            this.hungerEmojiTimer = 3.2 + Math.random() * 2.5;
+            if (isHungry) {
+              particles.push({
+                type: 'emoji',
+                emoji: '💭🍪',
+                x: this.x,
+                y: this.y - this.dh * 0.58,
+                vy: -24,
+                life: 1.3,
+                maxLife: 1.3
+              });
+            } else if (isFull && Math.random() < 0.45) {
+              particles.push({
+                type: 'emoji',
+                emoji: '💚',
+                x: this.x,
+                y: this.y - this.dh * 0.58,
+                vy: -24,
+                life: 1.1,
+                maxLife: 1.1
+              });
+            }
+          }
+
+          let handledByPlay = false;
+          if (this.gatherTimer > 0 && this.gatherTarget) {
+            this.gatherTimer -= dt;
+            const dx = this.gatherTarget.x - this.x;
+            const dy = this.gatherTarget.y - this.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 34) {
+              this.targetVx = (dx / dist) * (this.baseSpeed * 1.9);
+              this.targetVy = (dy / dist) * (this.baseSpeed * 1.9);
+              handledByPlay = true;
+            } else {
+              this.gatherTarget = null;
+            }
+          } else if (isPlayMode && activeToy === 'light' && pointerDown) {
+            const dx = pointerX - this.x;
+            const dy = pointerY - this.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 420) {
+              handledByPlay = true;
+              if (dist < 28) {
+                this.spinTimer = 0.78;
+                particles.push({
+                  type: 'emoji',
+                  emoji: '⭐',
+                  x: this.x,
+                  y: this.y - this.dh * 0.55,
+                  vy: -32,
+                  life: 1.1,
+                  maxLife: 1.1
+                });
+              } else {
+                this.targetVx = (dx / dist) * (this.baseSpeed * 1.85);
+                this.targetVy = (dy / dist) * (this.baseSpeed * 1.85);
+              }
+            }
+          } else if (isPlayMode && activeToy === 'bubble' && playBubbles.length > 0) {
+            let targetBubble = null;
+            let bestDist = 260;
+            for (const b of playBubbles) {
+              const d = Math.hypot(b.x - this.x, b.y - this.y);
+              if (d < bestDist) {
+                bestDist = d;
+                targetBubble = b;
+              }
+            }
+            if (targetBubble) {
+              handledByPlay = true;
+              const dx = targetBubble.x - this.x;
+              const dy = targetBubble.y - this.y;
+              const dist = Math.max(1, Math.hypot(dx, dy));
+              this.targetVx = (dx / dist) * (this.baseSpeed * 1.65);
+              this.targetVy = (dy / dist) * (this.baseSpeed * 1.65);
+              if (dist < targetBubble.r + 22) {
+                popPlayBubble(targetBubble);
+              }
+            }
+          }
+
+          if (toyBall) {
+            const dx = toyBall.x - this.x;
+            const dy = toyBall.y - this.y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = toyBall.r + Math.min(this.dw, this.dh) * 0.45;
+            if (dist > 0 && dist < minDist) {
+              const nx = dx / dist;
+              const ny = dy / dist;
+              toyBall.vx += nx * 240;
+              toyBall.vy += ny * 210 - 60;
+              toyBall.vAngle += nx * 4;
+              this.targetVx = -nx * this.baseSpeed;
+              this.targetVy = -ny * this.baseSpeed * 0.6;
+            }
+          }
+
+          if (!handledByPlay && !isFull && pellets.length > 0) {
+            const detectRange = isHungry ? 480 : 320;
+            let nearest = null;
+            let nearestDist = detectRange;
+            const mouth = this.getMouthPosition();
+
+            for (const p of pellets) {
+              if (p.eaten || p.spoiled) continue;
+              const d = Math.hypot(p.x - mouth.x, p.y - mouth.y);
+              if (d < nearestDist) {
+                nearestDist = d;
+                nearest = p;
+              }
+            }
+
+            if (nearest) {
+              handledByPlay = true;
+              const dx = nearest.x - mouth.x;
+              const dy = nearest.y - mouth.y;
+              const dist = Math.max(1, Math.hypot(dx, dy));
+              const chaseSpeed = this.baseSpeed * (isHungry ? 2.25 : 1.75);
+              this.targetVx = (dx / dist) * chaseSpeed;
+              this.targetVy = (dy / dist) * chaseSpeed;
+
+              if (dist < 24) {
+                nearest.eaten = true;
+                this.fullness = Math.min(100, this.fullness + 18);
+                saveFishesToStorage();
+                spawnFoodBiteParticles(nearest);
+                particles.push({
+                  type: 'emoji',
+                  emoji: this.fullness >= 90 ? '💚' : '❤️',
+                  x: mouth.x,
+                  y: mouth.y - 16,
+                  vy: -32,
+                  life: 1.1,
+                  maxLife: 1.1
+                });
+              }
+            }
+          }
+
+          if (!handledByPlay) {
+            this.wanderTimer -= dt;
+            if (this.wanderTimer <= 0) {
+              this.wanderTimer = 1.8 + Math.random() * 3.4;
+              const dir = (this.targetVx >= 0 ? 1 : -1) * (Math.random() < 0.35 ? -1 : 1);
+              this.targetVx = dir * this.baseSpeed * speedFactor * (0.8 + Math.random() * 0.45);
+              this.targetVy = (Math.random() - 0.5) * 42 * speedFactor;
+            }
+          }
+
+          if (this.x < sideMargin) this.targetVx = Math.abs(this.targetVx || this.baseSpeed);
+          if (this.x > width - sideMargin) this.targetVx = -Math.abs(this.targetVx || this.baseSpeed);
+          if (this.y < topBound) this.targetVy = Math.abs(this.targetVy) + 22;
+          if (this.y > bottomBound) this.targetVy = -Math.abs(this.targetVy) - 22;
+
+          this.vx += (this.targetVx - this.vx) * Math.min(1, 3.6 * dt);
+          this.vy += (this.targetVy - this.vy) * Math.min(1, 3.6 * dt);
+          this.x += this.vx * dt;
+          this.y += this.vy * dt;
+
+          if (Math.abs(this.vx) > 4) {
+            this.targetDir = this.vx >= 0 ? 1 : -1;
+          }
+          this.facingScaleX += (this.targetDir - this.facingScaleX) * Math.min(1, 10 * dt);
+
+          const desiredTilt = Math.atan2(this.vy, Math.max(45, Math.abs(this.vx))) * 0.38;
+          this.tiltAngle += (desiredTilt - this.tiltAngle) * Math.min(1, 6 * dt);
+
+          const spd = Math.hypot(this.vx, this.vy);
+          this.swimPhase += (5.8 + (spd / 45) * 4.8) * dt;
+          this.bobPhase += 2.6 * dt;
+        }
+
+        draw() {
+          const theme = THEMES[currentTheme];
+          const bobY = Math.sin(this.bobPhase) * 3.2;
+
+          ctx.save();
+          ctx.translate(this.x, this.y + bobY);
+
+          if (fishInfoBanner && fishInfoBanner.fishId === this.id) {
+            const label = `${this.name}・飽足度 ${Math.round(this.fullness)}%`;
+            ctx.save();
+            ctx.font = 'bold 16px "PingFang TC", "Microsoft JhengHei", sans-serif';
+            const tw = ctx.measureText(label).width;
+            const bw = tw + 24;
+            const bh = 32;
+            const by = -this.dh * 0.58 - 40;
+
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+            ctx.beginPath();
+            ctx.roundRect(-bw / 2, by, bw, bh, 16);
+            ctx.fill();
+
+            ctx.fillStyle = '#fde047';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, 0, by + bh / 2);
+            ctx.restore();
+          }
+
+          if (theme.glow > 0) {
+            ctx.shadowColor = currentTheme === 'abyss' ? '#38bdf8' : '#f472b6';
+            ctx.shadowBlur = theme.glow;
+          }
+
+          const safeSX = Math.abs(this.facingScaleX) < 0.05
+            ? (this.facingScaleX >= 0 ? 0.05 : -0.05)
+            : this.facingScaleX;
+          ctx.scale(safeSX, 1);
+          ctx.rotate(this.tiltAngle);
+
+          const srcW = this.img.width;
+          const srcH = this.img.height;
+          const slices = Math.min(44, Math.max(16, Math.floor(this.dw / 2.2)));
+          const srcSliceW = srcW / slices;
+          const dstSliceW = this.dw / slices;
+          const maxAmp = this.dw * 0.085;
+
+          for (let i = 0; i < slices; i++) {
+            const t = 1 - i / (slices - 1 || 1);
+            const offsetY = Math.sin(this.swimPhase - t * 4.3) * maxAmp * Math.pow(t, 1.45);
+            ctx.drawImage(
+              this.img,
+              i * srcSliceW, 0, srcSliceW, srcH,
+              -this.dw / 2 + i * dstSliceW, -this.dh / 2 + offsetY,
+              dstSliceW + 0.7, this.dh
+            );
+          }
+
+          ctx.restore();
+        }
+      }
+
+      /* =========================================================================
+         八、飼料投餵、腐敗變髒、海綿清潔與逗魚玩具箱物理
+         ========================================================================= */
+      function dropFoodAt(x, y) {
+        const custom = customFoods.find((f) => f.id === selectedFoodId);
+        const count = 3 + Math.floor(Math.random() * 2);
+
+        for (let i = 0; i < count; i++) {
+          pellets.push({
+            x: x + (Math.random() - 0.5) * 28,
+            y: y + (Math.random() - 0.5) * 12,
+            vy: 26 + Math.random() * 14,
+            phase: Math.random() * Math.PI * 2,
+            rot: (Math.random() - 0.5) * 0.4,
+            img: custom ? custom.img : null,
+            color: custom ? custom.color : '#f59e0b',
+            r: custom ? Math.max(14, Math.min(18, custom.img.width / 2)) : 5.5,
+            eaten: false,
+            spoiled: false,
+            bottomTime: 0
+          });
+        }
+
+        ripples.push({ x, y, r: 4, maxR: 34, alpha: 0.75, color: 'rgba(253, 224, 71,' });
+      }
+
+      function spawnFoodBiteParticles(pellet) {
+        for (let i = 0; i < 4; i++) {
+          particles.push({
+            type: 'crumb',
+            color: pellet.color || '#f59e0b',
+            x: pellet.x,
+            y: pellet.y,
+            vx: (Math.random() - 0.5) * 65,
+            vy: -25 - Math.random() * 35,
+            r: 3 + Math.random() * 2,
+            life: 0.75,
+            maxLife: 0.75
+          });
+        }
+      }
+
+      function updateAndDrawPellets(dt, time) {
+        const sandFloor = height - Math.max(62, height * 0.09);
+
+        for (let i = pellets.length - 1; i >= 0; i--) {
+          const p = pellets[i];
+          if (p.eaten) {
+            pellets.splice(i, 1);
+            continue;
+          }
+
+          if (p.y < sandFloor) {
+            p.y += p.vy * dt;
+            p.x += Math.sin(time * 2.8 + p.phase) * 14 * dt;
+            p.rot = Math.sin(time * 3.2 + p.phase) * 0.25;
+          } else {
+            p.bottomTime += dt;
+            if (p.bottomTime > 4.0) {
+              p.spoiled = true;
+              dirtiness = Math.min(100, dirtiness + 8);
+              localStorage.setItem(KEYS.DIRTINESS, String(dirtiness));
+              updateWaterQualityUI();
+              pellets.splice(i, 1);
+              continue;
+            }
+          }
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          if (currentTheme === 'abyss') {
+            ctx.shadowColor = '#fde047';
+            ctx.shadowBlur = 14;
+          }
+          if (p.img) {
+            ctx.drawImage(p.img, -p.img.width / 2, -p.img.height / 2);
+          } else {
+            ctx.fillStyle = '#d97706';
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      function updateAndDrawToyBall(dt) {
+        if (!toyBall) return;
+        const waterSurface = 52;
+        const sandFloor = height - Math.max(62, height * 0.09);
+
+        const targetFloatY = waterSurface + toyBall.r * 0.45;
+        if (toyBall.y > targetFloatY) {
+          toyBall.vy -= 140 * dt;
+        } else {
+          toyBall.vy += 180 * dt;
+        }
+
+        toyBall.vx *= Math.pow(0.45, dt);
+        toyBall.vy *= Math.pow(0.45, dt);
+        toyBall.vAngle *= Math.pow(0.5, dt);
+
+        toyBall.x += toyBall.vx * dt;
+        toyBall.y += toyBall.vy * dt;
+        toyBall.angle += toyBall.vAngle * dt;
+
+        if (toyBall.x < toyBall.r + 12) {
+          toyBall.x = toyBall.r + 12;
+          toyBall.vx = Math.abs(toyBall.vx) * 0.8;
+        } else if (toyBall.x > width - toyBall.r - 12) {
+          toyBall.x = width - toyBall.r - 12;
+          toyBall.vx = -Math.abs(toyBall.vx) * 0.8;
+        }
+        if (toyBall.y > sandFloor - toyBall.r) {
+          toyBall.y = sandFloor - toyBall.r;
+          toyBall.vy = -Math.abs(toyBall.vy) * 0.6;
+        }
+
+        ctx.save();
+        ctx.translate(toyBall.x, toyBall.y);
+        ctx.rotate(toyBall.angle);
+        if (currentTheme === 'abyss') {
+          ctx.shadowColor = '#f472b6';
+          ctx.shadowBlur = 18;
+        }
+        const segColors = ['#ef4444', '#ffffff', '#3b82f6', '#ffffff', '#facc15', '#ffffff'];
+        for (let i = 0; i < 6; i++) {
+          ctx.fillStyle = segColors[i];
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, toyBall.r, (i * Math.PI) / 3, ((i + 1) * Math.PI) / 3);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, toyBall.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function popPlayBubble(b) {
+        const idx = playBubbles.indexOf(b);
+        if (idx !== -1) playBubbles.splice(idx, 1);
+        for (let i = 0; i < 6; i++) {
+          const ang = (Math.PI * 2 * i) / 6;
+          particles.push({
+            type: 'crumb',
+            color: b.color,
+            x: b.x + Math.cos(ang) * 8,
+            y: b.y + Math.sin(ang) * 8,
+            vx: Math.cos(ang) * 55,
+            vy: Math.sin(ang) * 55,
+            r: 3,
+            life: 0.45,
+            maxLife: 0.45
+          });
+        }
+      }
+
+      function drawDirtinessAndAlgae(dt, time) {
+        if (dirtiness > 0) {
+          const ratio = dirtiness / 100;
+          ctx.save();
+          ctx.fillStyle = `rgba(34, 84, 42, ${(ratio * 0.42).toFixed(3)})`;
+          ctx.fillRect(0, 0, width, height);
+
+          const visibleCount = Math.ceil(algaeSpots.length * ratio);
+          for (let i = 0; i < visibleCount; i++) {
+            const al = algaeSpots[i];
+            const g = ctx.createRadialGradient(al.x, al.y, 4, al.x, al.y, al.r);
+            g.addColorStop(0, `rgba(22, 101, 52, ${(0.28 + ratio * 0.35).toFixed(2)})`);
+            g.addColorStop(1, 'rgba(22, 101, 52, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(al.x, al.y, al.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        if (isCleanMode && spongeCursor && spongeCursor.timer > 0) {
+          spongeCursor.timer -= dt;
+          ctx.save();
+          ctx.font = '44px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('🧽', spongeCursor.x, spongeCursor.y);
+          ctx.restore();
+        }
+      }
+
+      function updateAndDrawEffects(dt, time) {
+        for (let i = magicSparks.length - 1; i >= 0; i--) {
+          const sp = magicSparks[i];
+          sp.life -= dt;
+          if (sp.life <= 0) {
+            magicSparks.splice(i, 1);
+            continue;
+          }
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          ctx.save();
+          ctx.globalAlpha = sp.life / sp.maxLife;
+          ctx.fillStyle = sp.color;
+          ctx.shadowColor = sp.color;
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (let i = playBubbles.length - 1; i >= 0; i--) {
+          const pb = playBubbles[i];
+          pb.y -= pb.vy * dt;
+          pb.x += Math.sin(time * 3 + pb.phase) * 18 * dt;
+          if (pb.y < -30) {
+            playBubbles.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.strokeStyle = pb.color;
+          ctx.fillStyle = 'rgba(255,255,255,0.22)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(pb.x, pb.y, pb.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const rp = ripples[i];
+          rp.r += 110 * dt;
+          rp.alpha -= 1.15 * dt;
+          if (rp.alpha <= 0 || rp.r >= rp.maxR) {
+            ripples.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.strokeStyle = `${rp.color}${rp.alpha.toFixed(2)})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.life -= dt;
+          if (pt.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          pt.x += (pt.vx || 0) * dt;
+          pt.y += (pt.vy || 0) * dt;
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, pt.life / (pt.maxLife * 0.45));
+          if (pt.type === 'bubble') {
+            ctx.strokeStyle = 'rgba(224,242,254,0.85)';
+            ctx.fillStyle = 'rgba(255,255,255,0.3)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          } else if (pt.type === 'emoji') {
+            ctx.font = '22px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(pt.emoji, pt.x, pt.y);
+          } else if (pt.type === 'crumb') {
+            ctx.fillStyle = pt.color;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      function updateAndDrawBgBubbles(dt, time) {
+        for (const b of bgBubbles) {
+          b.y -= b.vy * dt;
+          if (b.y < -16) {
+            b.y = height - 40;
+            b.x = Math.random() * width;
+          }
+          const bx = b.x + Math.sin(time * 1.6 + b.phase) * 14;
+          ctx.save();
+          if (currentTheme === 'pastel' && b.isHeart) {
+            ctx.font = `${Math.round(b.r * 3)}px sans-serif`;
+            ctx.fillStyle = 'rgba(255, 241, 242, 0.65)';
+            ctx.fillText('🤍', bx, b.y);
+          } else {
+            ctx.strokeStyle = currentTheme === 'pastel'
+              ? 'rgba(255, 241, 242, 0.7)'
+              : 'rgba(224, 242, 254, 0.45)';
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(bx, b.y, b.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      /* =========================================================================
+         九、魚缸互動指標事件（餵食 / 查魚飽足度 / 清潔擦拭 / 佈置拖曳 / 逗魚玩具）
+         ========================================================================= */
+      function triggerGatherWhistle(x, y) {
+        ripples.push({ x, y, r: 8, maxR: 180, alpha: 0.9, color: 'rgba(251, 191, 36,' });
+        for (const f of fishes) {
+          f.gatherTarget = { x: x + (Math.random() - 0.5) * 60, y: y + (Math.random() - 0.5) * 45 };
+          f.gatherTimer = 3.2;
+        }
+        showToast('📣 吹響集合哨！小魚們游過來囉～');
+      }
+
+      aquariumCanvas.addEventListener('pointerdown', (e) => {
+        const rect = aquariumCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        pointerDown = true;
+        pointerX = lastPointerX = x;
+        pointerY = lastPointerY = y;
+
+        if (isCleanMode) {
+          spongeCursor = { x, y, timer: 0.6 };
+          scrubGlass(x, y, 20);
+          return;
+        }
+
+        if (isDecorLayoutMode) {
+          for (let i = placedDecorations.length - 1; i >= 0; i--) {
+            const d = placedDecorations[i];
+            const boxW = (d.kind === 'custom' && d.img ? d.img.width : 96) * (d.scale || 1);
+            const boxH = (d.kind === 'custom' && d.img ? d.img.height : 108) * (d.scale || 1);
+            if (Math.abs(x - d.x) <= boxW / 2 + 12 && y >= d.y - boxH - 12 && y <= d.y + 12) {
+              selectPlacedDecor(d.id);
+              draggingDecor = d;
+              dragOffsetX = x - d.x;
+              dragOffsetY = y - d.y;
+              return;
+            }
+          }
+          selectPlacedDecor(null);
+          return;
+        }
+
+        if (isPlayMode) {
+          if (toyBall && Math.hypot(x - toyBall.x, y - toyBall.y) <= toyBall.r + 24) {
+            toyBall.vx += (Math.random() - 0.5) * 260;
+            toyBall.vy = -260;
+            toyBall.vAngle += (Math.random() - 0.5) * 8;
+            return;
+          }
+          for (let i = playBubbles.length - 1; i >= 0; i--) {
+            if (Math.hypot(x - playBubbles[i].x, y - playBubbles[i].y) <= playBubbles[i].r + 14) {
+              popPlayBubble(playBubbles[i]);
+              return;
+            }
+          }
+          if (activeToy === 'light') {
+            spawnMagicSparks(x, y);
+          } else if (activeToy === 'bubble') {
+            spawnPlayBubble(x, y);
+          }
+          const now = Date.now();
+          if (now - lastWaterTapTime < 340) {
+            triggerGatherWhistle(x, y);
+          }
+          lastWaterTapTime = now;
+          return;
+        }
+
+        for (let i = fishes.length - 1; i >= 0; i--) {
+          const f = fishes[i];
+          if (Math.abs(x - f.x) <= f.dw * 0.55 + 14 && Math.abs(y - f.y) <= f.dh * 0.55 + 14) {
+            fishInfoBanner = { fishId: f.id, timer: 2.6 };
+            ripples.push({ x, y, r: 6, maxR: 42, alpha: 0.8, color: 'rgba(255,255,255,' });
+            return;
+          }
+        }
+
+        const now = Date.now();
+        if (now - lastWaterTapTime < 320) {
+          triggerGatherWhistle(x, y);
+          lastWaterTapTime = 0;
+          return;
+        }
+        lastWaterTapTime = now;
+
+        dropFoodAt(x, y);
+      });
+
+      aquariumCanvas.addEventListener('pointermove', (e) => {
+        const rect = aquariumCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const distMoved = Math.hypot(x - lastPointerX, y - lastPointerY);
+        pointerX = x;
+        pointerY = y;
+
+        if (!pointerDown) return;
+
+        if (isCleanMode) {
+          spongeCursor = { x, y, timer: 0.45 };
+          if (distMoved > 6) scrubGlass(x, y, distMoved);
+        } else if (isDecorLayoutMode && draggingDecor) {
+          draggingDecor.x = Math.max(40, Math.min(width - 40, x - dragOffsetX));
+          draggingDecor.y = Math.max(120, Math.min(height - 16, y - dragOffsetY));
+        } else if (isPlayMode) {
+          if (toyBall && Math.hypot(x - toyBall.x, y - toyBall.y) <= toyBall.r + 30) {
+            toyBall.vx += (x - lastPointerX) * 14;
+            toyBall.vy += (y - lastPointerY) * 14;
+          }
+          if (activeToy === 'light') {
+            spawnMagicSparks(x, y);
+          } else if (activeToy === 'bubble' && distMoved > 14) {
+            spawnPlayBubble(x, y);
+          } else if (activeToy === 'pet' && distMoved > 2 && distMoved < 32) {
+            for (const f of fishes) {
+              if (Math.abs(x - f.x) <= f.dw * 0.55 && Math.abs(y - f.y) <= f.dh * 0.55) {
+                if (f.petHappyTimer <= 0.4) {
+                  particles.push({
+                    type: 'emoji',
+                    emoji: '💕',
+                    x: f.x + (Math.random() - 0.5) * 20,
+                    y: f.y - f.dh * 0.52,
+                    vy: -28,
+                    life: 1.0,
+                    maxLife: 1.0
+                  });
+                }
+                f.petHappyTimer = 1.2;
+              }
+            }
+          }
+        }
+
+        lastPointerX = x;
+        lastPointerY = y;
+      });
+
+      window.addEventListener('pointerup', () => {
+        if (draggingDecor) {
+          savePlacedDecorations();
+          draggingDecor = null;
+        }
+        pointerDown = false;
+      });
+
+      function scrubGlass(x, y, dist) {
+        if (dirtiness > 0) {
+          dirtiness = Math.max(0, dirtiness - Math.min(3.5, dist * 0.08));
+          localStorage.setItem(KEYS.DIRTINESS, String(dirtiness));
+          updateWaterQualityUI();
+        }
+        for (let i = 0; i < 2; i++) {
+          particles.push({
+            type: 'emoji',
+            emoji: '🫧',
+            x: x + (Math.random() - 0.5) * 32,
+            y: y + (Math.random() - 0.5) * 32,
+            vy: -30 - Math.random() * 20,
+            life: 0.75,
+            maxLife: 0.75
+          });
+        }
+      }
+
+      function spawnMagicSparks(x, y) {
+        const hues = ['#f43f5e', '#f59e0b', '#10b981', '#38bdf8', '#a855f7'];
+        for (let i = 0; i < 2; i++) {
+          magicSparks.push({
+            x: x + (Math.random() - 0.5) * 14,
+            y: y + (Math.random() - 0.5) * 14,
+            vx: (Math.random() - 0.5) * 30,
+            vy: (Math.random() - 0.5) * 30,
+            r: 4 + Math.random() * 4,
+            color: hues[Math.floor(Math.random() * hues.length)],
+            life: 0.65,
+            maxLife: 0.65
+          });
+        }
+      }
+
+      function spawnPlayBubble(x, y) {
+        const colors = ['#38bdf8', '#f472b6', '#a855f7', '#34d399', '#fbbf24'];
+        playBubbles.push({
+          x: x + (Math.random() - 0.5) * 16,
+          y,
+          r: 14 + Math.random() * 12,
+          vy: 42 + Math.random() * 28,
+          phase: Math.random() * Math.PI * 2,
+          color: colors[Math.floor(Math.random() * colors.length)]
+        });
+      }
+
+      /* =========================================================================
+         十、升級版繪畫工作台（800×600 高畫質、全螢幕切換、收合式工具箱、BFS 油漆桶、2D 調色盤）
+         ========================================================================= */
+      const drawCanvas = document.getElementById('drawCanvas');
+      const dCtx = drawCanvas.getContext('2d', { willReadFrequently: true });
+      const drawModal = document.getElementById('drawModal');
+      const drawPanelCard = document.getElementById('drawPanelCard');
+      const canvasAspectBox = document.getElementById('canvasAspectBox');
+      const toolboxDrawer = document.getElementById('toolboxDrawer');
+
+      let currentDrawMode = 'fish';
+      let isDrawFullscreen = false;
+      let isToolboxOpen = false;
+      let isGuideVisible = true;
+
+      let activeTool = 'brush';
+      let isShapeFilled = false;
+      let currentColor = '#ef4444';
+      let currentBrushSize = 14;
+      let savedCustomColors = [];
+
+      let isDrawing = false;
+      let startX = 0;
+      let startY = 0;
+      let lastDrawX = 0;
+      let lastDrawY = 0;
+      let shapeSnapshot = null;
+      let undoStack = [];
+      const MAX_UNDO = 22;
+
+      const TOOL_LABELS = {
+        brush: '畫筆',
+        bucket: '油漆桶',
+        line: '直線',
+        rect: '矩形',
+        ellipse: '圓形',
+        spray: '噴槍',
+        eraser: '橡皮擦'
+      };
+
+      function getCanvasCoords(clientX, clientY) {
+        const rect = drawCanvas.getBoundingClientRect();
+        const scaleX = drawCanvas.width / rect.width;
+        const scaleY = drawCanvas.height / rect.height;
+        return {
+          x: (clientX - rect.left) * scaleX,
+          y: (clientY - rect.top) * scaleY
+        };
+      }
+
+      function saveUndoState() {
+        if (undoStack.length >= MAX_UNDO) undoStack.shift();
+        undoStack.push(dCtx.getImageData(0, 0, drawCanvas.width, drawCanvas.height));
+        syncUndoButtons();
+      }
+
+      function syncUndoButtons() {
+        const disabled = undoStack.length <= 1;
+        document.getElementById('normalUndoBtn').disabled = disabled;
+        document.getElementById('fsUndoBtn').disabled = disabled;
+        document.getElementById('toolboxUndoBtn').disabled = disabled;
+      }
+
+      function undoDraw() {
+        if (undoStack.length <= 1) return;
+        undoStack.pop();
+        dCtx.putImageData(undoStack[undoStack.length - 1], 0, 0);
+        syncUndoButtons();
+      }
+
+      function clearDrawCanvas() {
+        dCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+        undoStack = [];
+        saveUndoState();
+      }
+
+      function setDrawFullscreen(fullscreen) {
+        isDrawFullscreen = fullscreen;
+        const normalHeader = document.getElementById('normalDrawHeader');
+        const fsHeader = document.getElementById('fullscreenDrawHeader');
+        const normalTabs = document.getElementById('normalModeTabs');
+        const normalBottom = document.getElementById('normalBottomControls');
+        const drawBody = document.getElementById('drawBodyArea');
+
+        if (isDrawFullscreen) {
+          drawModal.classList.add('is-fullscreen');
+          drawPanelCard.classList.add('is-fullscreen');
+          drawPanelCard.classList.remove('glass-panel', 'animate-pop');
+
+          normalHeader.classList.add('hidden');
+          fsHeader.classList.remove('hidden');
+
+          normalTabs.classList.add('hidden');
+          normalBottom.classList.add('hidden');
+
+          drawBody.classList.add('is-fullscreen');
+          drawBody.classList.remove('scrollable-panel');
+
+          canvasAspectBox.classList.remove('normal-canvas-box');
+          canvasAspectBox.classList.add('fs-canvas-box');
+          if (currentDrawMode === 'fish') {
+            canvasAspectBox.classList.add('with-name-bar');
+          } else {
+            canvasAspectBox.classList.remove('with-name-bar');
+          }
+        } else {
+          drawModal.classList.remove('is-fullscreen');
+          drawPanelCard.classList.remove('is-fullscreen');
+          drawPanelCard.classList.add('glass-panel', 'animate-pop');
+
+          normalHeader.classList.remove('hidden');
+          fsHeader.classList.add('hidden');
+
+          normalTabs.classList.remove('hidden');
+          normalBottom.classList.remove('hidden');
+
+          drawBody.classList.remove('is-fullscreen');
+          drawBody.classList.add('scrollable-panel');
+
+          canvasAspectBox.classList.add('normal-canvas-box');
+          canvasAspectBox.classList.remove('fs-canvas-box', 'with-name-bar');
+        }
+      }
+
+      function setToolboxOpen(open) {
+        isToolboxOpen = open;
+        if (isToolboxOpen) {
+          toolboxDrawer.classList.remove('hidden');
+        } else {
+          toolboxDrawer.classList.add('hidden');
+        }
+      }
+
+      function setDrawMode(mode) {
+        currentDrawMode = mode;
+
+        document.querySelectorAll('.mode-tab, .fs-mode-tab').forEach((btn) => {
+          if (btn.dataset.drawMode === mode) {
+            btn.classList.add('tool-btn-active');
+          } else {
+            btn.classList.remove('tool-btn-active');
+          }
+        });
+
+        const fishNameRow = document.getElementById('fishNameRow');
+        const guideFish = document.getElementById('guideFish');
+        const guideFood = document.getElementById('guideFood');
+        const guideDecor = document.getElementById('guideDecor');
+        const releaseBtnText = document.getElementById('releaseBtnText');
+        const fsConfirmBtn = document.getElementById('fsConfirmDrawBtn');
+
+        guideFish.classList.add('hidden');
+        guideFood.classList.add('hidden');
+        guideDecor.classList.add('hidden');
+
+        if (mode === 'fish') {
+          fishNameRow.classList.remove('hidden');
+          guideFish.classList.remove('hidden');
+          releaseBtnText.textContent = '✨ 放進魚缸！';
+          fsConfirmBtn.textContent = '✨ 放進魚缸';
+          if (isDrawFullscreen) canvasAspectBox.classList.add('with-name-bar');
+        } else if (mode === 'food') {
+          fishNameRow.classList.add('hidden');
+          guideFood.classList.remove('hidden');
+          releaseBtnText.textContent = '✨ 儲存並撒進魚缸！';
+          fsConfirmBtn.textContent = '✨ 撒進魚缸';
+          canvasAspectBox.classList.remove('with-name-bar');
+        } else {
+          fishNameRow.classList.add('hidden');
+          guideDecor.classList.remove('hidden');
+          releaseBtnText.textContent = '✨ 放進魚缸佈置！';
+          fsConfirmBtn.textContent = '✨ 放進佈置';
+          canvasAspectBox.classList.remove('with-name-bar');
+        }
+      }
+
+      function selectPaintTool(tool) {
+        activeTool = tool;
+        document.querySelectorAll('.paint-tool-btn').forEach((btn) => {
+          if (btn.dataset.tool === tool) {
+            btn.classList.add('tool-btn-active');
+          } else {
+            btn.classList.remove('tool-btn-active');
+          }
+        });
+        document.getElementById('activeToolBadgeText').textContent = `（${TOOL_LABELS[tool] || '畫筆'}）`;
+        updateColorAndBrushPreview();
+      }
+
+      function selectColor(hex) {
+        currentColor = hex;
+        if (activeTool === 'eraser') {
+          selectPaintTool('brush');
+        }
+        updateColorAndBrushPreview();
+        document.querySelectorAll('.color-swatch-item').forEach((btn) => {
+          if (btn.dataset.color.toLowerCase() === hex.toLowerCase()) {
+            btn.classList.add('swatch-active');
+          } else {
+            btn.classList.remove('swatch-active');
+          }
+        });
+      }
+
+      function updateColorAndBrushPreview() {
+        const dot = document.getElementById('brushPreviewDot');
+        const size = Math.max(6, Math.min(28, Math.round(currentBrushSize * 0.55)));
+        dot.style.width = `${size}px`;
+        dot.style.height = `${size}px`;
+        dot.style.backgroundColor = activeTool === 'eraser' ? '#cbd5e1' : currentColor;
+
+        document.querySelectorAll('.active-color-dot').forEach((el) => {
+          el.style.backgroundColor = activeTool === 'eraser' ? '#cbd5e1' : currentColor;
+        });
+      }
+
+      function floodFillBFS(startX, startY, fillHex, tolerance = 32) {
+        const w = drawCanvas.width;
+        const h = drawCanvas.height;
+        const sx = Math.floor(startX);
+        const sy = Math.floor(startY);
+        if (sx < 0 || sx >= w || sy < 0 || sy >= h) return;
+
+        const imgData = dCtx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+
+        const fr = parseInt(fillHex.slice(1, 3), 16);
+        const fg = parseInt(fillHex.slice(3, 5), 16);
+        const fb = parseInt(fillHex.slice(5, 7), 16);
+        const fa = 255;
+
+        const startIdx = (sy * w + sx) * 4;
+        const tr = data[startIdx];
+        const tg = data[startIdx + 1];
+        const tb = data[startIdx + 2];
+        const ta = data[startIdx + 3];
+
+        if (
+          Math.abs(tr - fr) <= 4 &&
+          Math.abs(tg - fg) <= 4 &&
+          Math.abs(tb - fb) <= 4 &&
+          Math.abs(ta - fa) <= 4
+        ) {
+          return;
+        }
+
+        saveUndoState();
+
+        const totalPixels = w * h;
+        const visited = new Uint8Array(totalPixels);
+        const queue = new Int32Array(totalPixels);
+        let head = 0;
+        let tail = 0;
+
+        const startPixel = sy * w + sx;
+        visited[startPixel] = 1;
+        queue[tail++] = startPixel;
+
+        const fillingTransparent = ta < 25;
+
+        function matchesTarget(pIdx) {
+          const i = pIdx * 4;
+          const a = data[i + 3];
+          if (fillingTransparent) {
+            return a < 225;
+          }
+          if (a < 25) return false;
+          const diff =
+            Math.abs(data[i] - tr) +
+            Math.abs(data[i + 1] - tg) +
+            Math.abs(data[i + 2] - tb) +
+            Math.abs(a - ta);
+          return diff <= tolerance * 2.4;
+        }
+
+        while (head < tail) {
+          const curr = queue[head++];
+          const px = curr % w;
+          const py = (curr - px) / w;
+          const i = curr * 4;
+
+          data[i] = fr;
+          data[i + 1] = fg;
+          data[i + 2] = fb;
+          data[i + 3] = fa;
+
+          if (px > 0) {
+            const left = curr - 1;
+            if (!visited[left]) {
+              visited[left] = 1;
+              if (matchesTarget(left)) {
+                queue[tail++] = left;
+              } else if (data[left * 4 + 3] > 0 && data[left * 4 + 3] < 245) {
+                data[left * 4] = fr;
+                data[left * 4 + 1] = fg;
+                data[left * 4 + 2] = fb;
+                data[left * 4 + 3] = 255;
+              }
+            }
+          }
+          if (px < w - 1) {
+            const right = curr + 1;
+            if (!visited[right]) {
+              visited[right] = 1;
+              if (matchesTarget(right)) {
+                queue[tail++] = right;
+              } else if (data[right * 4 + 3] > 0 && data[right * 4 + 3] < 245) {
+                data[right * 4] = fr;
+                data[right * 4 + 1] = fg;
+                data[right * 4 + 2] = fb;
+                data[right * 4 + 3] = 255;
+              }
+            }
+          }
+          if (py > 0) {
+            const up = curr - w;
+            if (!visited[up]) {
+              visited[up] = 1;
+              if (matchesTarget(up)) {
+                queue[tail++] = up;
+              } else if (data[up * 4 + 3] > 0 && data[up * 4 + 3] < 245) {
+                data[up * 4] = fr;
+                data[up * 4 + 1] = fg;
+                data[up * 4 + 2] = fb;
+                data[up * 4 + 3] = 255;
+              }
+            }
+          }
+          if (py < h - 1) {
+            const down = curr + w;
+            if (!visited[down]) {
+              visited[down] = 1;
+              if (matchesTarget(down)) {
+                queue[tail++] = down;
+              } else if (data[down * 4 + 3] > 0 && data[down * 4 + 3] < 245) {
+                data[down * 4] = fr;
+                data[down * 4 + 1] = fg;
+                data[down * 4 + 2] = fb;
+                data[down * 4 + 3] = 255;
+              }
+            }
+          }
+        }
+
+        dCtx.putImageData(imgData, 0, 0);
+      }
+
+      function sprayAt(x, y) {
+        dCtx.save();
+        dCtx.fillStyle = currentColor;
+        const radius = currentBrushSize * 1.15;
+        const dots = Math.max(14, Math.round(currentBrushSize * 1.5));
+        for (let i = 0; i < dots; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const r = Math.sqrt(Math.random()) * radius;
+          dCtx.fillRect(x + Math.cos(angle) * r, y + Math.sin(angle) * r, 2, 2);
+        }
+        dCtx.restore();
+      }
+
+      function drawGeometryShape(x1, y1, x2, y2) {
+        dCtx.save();
+        dCtx.strokeStyle = currentColor;
+        dCtx.fillStyle = currentColor;
+        dCtx.lineWidth = currentBrushSize;
+        dCtx.lineCap = 'round';
+        dCtx.lineJoin = 'round';
+        dCtx.beginPath();
+
+        if (activeTool === 'line') {
+          dCtx.moveTo(x1, y1);
+          dCtx.lineTo(x2, y2);
+          dCtx.stroke();
+        } else if (activeTool === 'rect') {
+          const rx = Math.min(x1, x2);
+          const ry = Math.min(y1, y2);
+          const rw = Math.abs(x2 - x1);
+          const rh = Math.abs(y2 - y1);
+          if (isShapeFilled) {
+            dCtx.fillRect(rx, ry, rw, rh);
+          } else {
+            dCtx.strokeRect(rx, ry, rw, rh);
+          }
+        } else if (activeTool === 'ellipse') {
+          const cx = (x1 + x2) / 2;
+          const cy = (y1 + y2) / 2;
+          const rx = Math.abs(x2 - x1) / 2;
+          const ry = Math.abs(y2 - y1) / 2;
+          dCtx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+          if (isShapeFilled) {
+            dCtx.fill();
+          } else {
+            dCtx.stroke();
+          }
+        }
+        dCtx.restore();
+      }
+
+      function handleDrawStart(x, y) {
+        if (isToolboxOpen) {
+          setToolboxOpen(false);
+        }
+
+        if (activeTool === 'bucket') {
+          floodFillBFS(x, y, currentColor, 32);
+          return;
+        }
+
+        isDrawing = true;
+        startX = lastDrawX = x;
+        startY = lastDrawY = y;
+
+        if (activeTool === 'line' || activeTool === 'rect' || activeTool === 'ellipse') {
+          shapeSnapshot = dCtx.getImageData(0, 0, drawCanvas.width, drawCanvas.height);
+          return;
+        }
+
+        if (activeTool === 'spray') {
+          sprayAt(x, y);
+          return;
+        }
+
+        dCtx.save();
+        dCtx.lineCap = 'round';
+        dCtx.lineJoin = 'round';
+        if (activeTool === 'eraser') {
+          dCtx.globalCompositeOperation = 'destination-out';
+          dCtx.fillStyle = 'rgba(0,0,0,1)';
+        } else {
+          dCtx.globalCompositeOperation = 'source-over';
+          dCtx.fillStyle = currentColor;
+        }
+        dCtx.beginPath();
+        dCtx.arc(x, y, currentBrushSize / 2, 0, Math.PI * 2);
+        dCtx.fill();
+        dCtx.restore();
+      }
+
+      function handleDrawMove(x, y) {
+        if (!isDrawing) return;
+
+        if (activeTool === 'line' || activeTool === 'rect' || activeTool === 'ellipse') {
+          if (shapeSnapshot) {
+            dCtx.putImageData(shapeSnapshot, 0, 0);
+          }
+          drawGeometryShape(startX, startY, x, y);
+          lastDrawX = x;
+          lastDrawY = y;
+          return;
+        }
+
+        if (activeTool === 'spray') {
+          sprayAt(x, y);
+          lastDrawX = x;
+          lastDrawY = y;
+          return;
+        }
+
+        dCtx.save();
+        dCtx.lineCap = 'round';
+        dCtx.lineJoin = 'round';
+        dCtx.lineWidth = currentBrushSize;
+        if (activeTool === 'eraser') {
+          dCtx.globalCompositeOperation = 'destination-out';
+          dCtx.strokeStyle = 'rgba(0,0,0,1)';
+        } else {
+          dCtx.globalCompositeOperation = 'source-over';
+          dCtx.strokeStyle = currentColor;
+        }
+        dCtx.beginPath();
+        dCtx.moveTo(lastDrawX, lastDrawY);
+        dCtx.lineTo(x, y);
+        dCtx.stroke();
+        dCtx.restore();
+
+        lastDrawX = x;
+        lastDrawY = y;
+      }
+
+      function handleDrawEnd() {
+        if (!isDrawing) return;
+        isDrawing = false;
+        shapeSnapshot = null;
+        saveUndoState();
+      }
+
+      drawCanvas.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        const { x, y } = getCanvasCoords(e.clientX, e.clientY);
+        handleDrawStart(x, y);
+      });
+      drawCanvas.addEventListener('mousemove', (e) => {
+        if (!isDrawing) return;
+        const { x, y } = getCanvasCoords(e.clientX, e.clientY);
+        handleDrawMove(x, y);
+      });
+      window.addEventListener('mouseup', handleDrawEnd);
+
+      drawCanvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (e.touches.length > 0) {
+          const { x, y } = getCanvasCoords(e.touches[0].clientX, e.touches[0].clientY);
+          handleDrawStart(x, y);
+        }
+      }, { passive: false });
+      drawCanvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (!isDrawing || e.touches.length === 0) return;
+        const { x, y } = getCanvasCoords(e.touches[0].clientX, e.touches[0].clientY);
+        handleDrawMove(x, y);
+      }, { passive: false });
+      drawCanvas.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        handleDrawEnd();
+      }, { passive: false });
+      drawCanvas.addEventListener('touchcancel', handleDrawEnd);
+
+      /* =========================================================================
+         十一、2D 拉色塊調色盤與色票初始化
+         ========================================================================= */
+      const svCanvas = document.getElementById('svCanvas');
+      const svCtx = svCanvas.getContext('2d');
+      const hueSlider = document.getElementById('hueSlider');
+      const svReticle = document.getElementById('svReticle');
+      let pickerHue = 0;
+      let pickerSat = 0.85;
+      let pickerVal = 0.95;
+
+      function hsvToHex(h, s, v) {
+        const c = v * s;
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = v - c;
+        let r = 0, g = 0, b = 0;
+        if (h < 60) { r = c; g = x; }
+        else if (h < 120) { r = x; g = c; }
+        else if (h < 180) { g = c; b = x; }
+        else if (h < 240) { g = x; b = c; }
+        else if (h < 300) { r = x; b = c; }
+        else { r = c; b = x; }
+
+        const toHex = (n) => Math.round((n + m) * 255).toString(16).padStart(2, '0');
+        return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+      }
+
+      function renderSVCanvas() {
+        const w = svCanvas.width;
+        const h = svCanvas.height;
+        svCtx.clearRect(0, 0, w, h);
+
+        svCtx.fillStyle = `hsl(${pickerHue}, 100%, 50%)`;
+        svCtx.fillRect(0, 0, w, h);
+
+        const whiteGrad = svCtx.createLinearGradient(0, 0, w, 0);
+        whiteGrad.addColorStop(0, '#ffffff');
+        whiteGrad.addColorStop(1, 'rgba(255,255,255,0)');
+        svCtx.fillStyle = whiteGrad;
+        svCtx.fillRect(0, 0, w, h);
+
+        const blackGrad = svCtx.createLinearGradient(0, 0, 0, h);
+        blackGrad.addColorStop(0, 'rgba(0,0,0,0)');
+        blackGrad.addColorStop(1, '#000000');
+        svCtx.fillStyle = blackGrad;
+        svCtx.fillRect(0, 0, w, h);
+
+        svReticle.style.left = `${pickerSat * 100}%`;
+        svReticle.style.top = `${(1 - pickerVal) * 100}%`;
+      }
+
+      function pickSVFromClient(clientX, clientY) {
+        const rect = svCanvas.getBoundingClientRect();
+        pickerSat = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        pickerVal = Math.max(0, Math.min(1, 1 - (clientY - rect.top) / rect.height));
+        renderSVCanvas();
+        selectColor(hsvToHex(pickerHue, pickerSat, pickerVal));
+      }
+
+      let isPickingSV = false;
+      svCanvas.addEventListener('mousedown', (e) => {
+        isPickingSV = true;
+        pickSVFromClient(e.clientX, e.clientY);
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (isPickingSV) pickSVFromClient(e.clientX, e.clientY);
+      });
+      window.addEventListener('mouseup', () => { isPickingSV = false; });
+
+      svCanvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        isPickingSV = true;
+        if (e.touches[0]) pickSVFromClient(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: false });
+      svCanvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (isPickingSV && e.touches[0]) pickSVFromClient(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: false });
+      svCanvas.addEventListener('touchend', () => { isPickingSV = false; });
+
+      hueSlider.addEventListener('input', (e) => {
+        pickerHue = parseInt(e.target.value, 10);
+        renderSVCanvas();
+        selectColor(hsvToHex(pickerHue, pickerSat, pickerVal));
+      });
+
+      function renderColorSwatches() {
+        const container = document.getElementById('colorSwatches');
+        container.innerHTML = '';
+        PRESET_COLORS.forEach((hex) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.color = hex;
+          btn.className = `color-swatch-item ${hex.toLowerCase() === currentColor.toLowerCase() ? 'swatch-active' : ''}`;
+          btn.style.backgroundColor = hex;
+          btn.addEventListener('click', () => selectColor(hex));
+          container.appendChild(btn);
+        });
+
+        const slotsContainer = document.getElementById('customColorSlots');
+        slotsContainer.innerHTML = '';
+        savedCustomColors.forEach((hex) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.color = hex;
+          btn.className = `color-swatch-item ${hex.toLowerCase() === currentColor.toLowerCase() ? 'swatch-active' : ''}`;
+          btn.style.backgroundColor = hex;
+          btn.addEventListener('click', () => selectColor(hex));
+          slotsContainer.appendChild(btn);
+        });
+      }
+
+      document.getElementById('saveCustomSlotBtn').addEventListener('click', () => {
+        if (!savedCustomColors.includes(currentColor)) {
+          if (savedCustomColors.length >= 6) savedCustomColors.shift();
+          savedCustomColors.push(currentColor);
+          localStorage.setItem(KEYS.CUSTOM_COLORS, JSON.stringify(savedCustomColors));
+          renderColorSwatches();
+          showToast('已將顏色加入自訂色格 🎨');
+        }
+      });
+
+      /* =========================================================================
+         十二、自動裁切留白 (Auto-Crop) 與比例縮放
+         ========================================================================= */
+      function autoCropAndScale(sourceCanvas, maxTargetSide = null) {
+        const w = sourceCanvas.width;
+        const h = sourceCanvas.height;
+        const sCtx = sourceCanvas.getContext('2d');
+        const data = sCtx.getImageData(0, 0, w, h).data;
+
+        let minX = w, minY = h, maxX = -1, maxY = -1;
+        let sampleR = 245, sampleG = 158, sampleB = 11;
+
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = (y * w + x) * 4;
+            if (data[idx + 3] > 16) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+              sampleR = data[idx];
+              sampleG = data[idx + 1];
+              sampleB = data[idx + 2];
+            }
+          }
+        }
+
+        if (maxX < minX || maxY < minY) return null;
+
+        const pad = 4;
+        minX = Math.max(0, minX - pad);
+        minY = Math.max(0, minY - pad);
+        maxX = Math.min(w - 1, maxX + pad);
+        maxY = Math.min(h - 1, maxY + pad);
+
+        const cropW = Math.max(12, maxX - minX + 1);
+        const cropH = Math.max(12, maxY - minY + 1);
+
+        let outW = cropW;
+        let outH = cropH;
+        if (maxTargetSide) {
+          const scale = maxTargetSide / Math.max(cropW, cropH);
+          outW = Math.max(14, Math.round(cropW * scale));
+          outH = Math.max(14, Math.round(cropH * scale));
+        }
+
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = outW;
+        outCanvas.height = outH;
+        outCanvas.getContext('2d').drawImage(sourceCanvas, minX, minY, cropW, cropH, 0, 0, outW, outH);
+
+        return {
+          dataUrl: outCanvas.toDataURL('image/png'),
+          dominantColor: `rgb(${sampleR}, ${sampleG}, ${sampleB})`
+        };
+      }
+
+      /* =========================================================================
+         十三、存檔讀檔、圖鑑與裝飾面板渲染、初始範例資料
+         ========================================================================= */
+      function saveFishesToStorage() {
+        try {
+          const list = fishes.map((f) => ({
+            id: f.id,
+            name: f.name,
+            dataUrl: f.dataUrl,
+            fullness: Math.round(f.fullness)
+          }));
+          localStorage.setItem(KEYS.FISHES, JSON.stringify(list));
+        } catch (e) {}
+        document.getElementById('fishCountBadge').textContent = fishes.length;
+        document.getElementById('galleryCountText').textContent = `共 ${fishes.length} 隻`;
+      }
+
+      function saveCustomFoods() {
+        try {
+          const list = customFoods.map((f) => ({
+            id: f.id,
+            name: f.name,
+            dataUrl: f.dataUrl,
+            color: f.color
+          }));
+          localStorage.setItem(KEYS.FOODS, JSON.stringify(list));
+        } catch (e) {}
+        renderFeedBar();
+      }
+
+      function saveCustomDecorTemplates() {
+        try {
+          const list = customDecorTemplates.map((t) => ({
+            id: t.id,
+            name: t.name,
+            dataUrl: t.dataUrl
+          }));
+          localStorage.setItem(KEYS.CUSTOM_DECORS, JSON.stringify(list));
+        } catch (e) {}
+      }
+
+      function savePlacedDecorations() {
+        try {
+          const list = placedDecorations.map((d) => ({
+            id: d.id,
+            kind: d.kind,
+            type: d.type,
+            templateId: d.templateId,
+            x: Math.round(d.x),
+            y: Math.round(d.y),
+            scale: d.scale
+          }));
+          localStorage.setItem(KEYS.PLACED_DECORS, JSON.stringify(list));
+        } catch (e) {}
+      }
+
+      function loadImage(src) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+      }
+
+      function renderFeedBar() {
+        const bar = document.getElementById('feedBarInner');
+        bar.innerHTML = '';
+
+        const defBtn = document.createElement('button');
+        defBtn.type = 'button';
+        defBtn.className = `feed-chip ${selectedFoodId === 'default' ? 'active' : ''}`;
+        defBtn.innerHTML = '<span>🟡</span><span>預設飼料</span>';
+        defBtn.addEventListener('click', () => {
+          selectedFoodId = 'default';
+          renderFeedBar();
+        });
+        bar.appendChild(defBtn);
+
+        customFoods.forEach((food) => {
+          const wrap = document.createElement('div');
+          wrap.className = `custom-food-wrap ${selectedFoodId === food.id ? 'active' : ''}`;
+          wrap.innerHTML = `<img src="${food.dataUrl}" alt="自訂飼料" />`;
+          wrap.addEventListener('click', () => {
+            selectedFoodId = food.id;
+            renderFeedBar();
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.textContent = '×';
+          delBtn.title = '刪除此款飼料';
+          delBtn.className = 'food-del-badge';
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            customFoods = customFoods.filter((item) => item.id !== food.id);
+            if (selectedFoodId === food.id) selectedFoodId = 'default';
+            saveCustomFoods();
+          });
+          wrap.appendChild(delBtn);
+          bar.appendChild(wrap);
+        });
+
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'btn-base btn-sky';
+        addBtn.style.fontWeight = '800';
+        addBtn.innerHTML = '<span>＋</span><span>畫飼料</span>';
+        addBtn.addEventListener('click', () => {
+          openDrawWorkbench('food');
+        });
+        bar.appendChild(addBtn);
+      }
+
+      function renderGalleryModal() {
+        const grid = document.getElementById('galleryGrid');
+        grid.innerHTML = '';
+        if (fishes.length === 0) {
+          grid.innerHTML = '<div style="grid-column: 1 / -1; text-align:center; padding:40px 0; color:#475569; font-size:17px; font-weight:700;">目前魚缸裡還沒有小魚喔！快去畫一隻吧 🎨</div>';
+          return;
+        }
+
+        fishes.forEach((fish) => {
+          const pct = Math.round(fish.fullness);
+          const barClass = pct < 40 ? 'fill-amber' : pct >= 90 ? 'fill-emerald' : 'fill-sky';
+          const statusText = pct < 40 ? '肚子餓了 💭🍪' : pct >= 90 ? '吃飽飽 💚' : '心情愉快 😊';
+
+          const card = document.createElement('div');
+          card.className = 'fish-card';
+          card.innerHTML = `
+            <div class="fish-card-top">
+              <div class="fish-thumb-box">
+                <img src="${fish.dataUrl}" alt="${fish.name}" />
+              </div>
+              <div style="flex:1; min-width:0;">
+                <div style="font-weight:800; font-size:18px; color:#1e293b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${fish.name}</div>
+                <div style="font-size:15px; color:#475569; font-weight:700;">${statusText}（${pct}%）</div>
+              </div>
+              <button type="button" class="release-btn btn-base btn-soft-rose" style="flex-shrink:0;">
+                放生
+              </button>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill ${barClass}" style="width: ${pct}%"></div>
+            </div>
+          `;
+          card.querySelector('.release-btn').addEventListener('click', () => {
+            fishes = fishes.filter((f) => f.id !== fish.id);
+            saveFishesToStorage();
+            renderGalleryModal();
+            showToast(`已將「${fish.name}」放生回大海 🌊`);
+          });
+          grid.appendChild(card);
+        });
+      }
+
+      function renderDecorModal() {
+        const builtinGrid = document.getElementById('builtinDecorGrid');
+        builtinGrid.innerHTML = '';
+        BUILTIN_DECORS.forEach((item) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'builtin-card';
+          btn.innerHTML = `
+            <div style="font-size:17px; font-weight:800; color:#1e293b;">${item.name}</div>
+            <div style="font-size:15px; color:#64748b;">${item.desc}</div>
+          `;
+          btn.addEventListener('click', () => {
+            const sandY = height - Math.max(54, height * 0.08);
+            const newDecor = {
+              id: `dec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              kind: 'builtin',
+              type: item.type,
+              x: width * (0.25 + Math.random() * 0.5),
+              y: sandY,
+              scale: 1.0,
+              phase: Math.random() * Math.PI * 2,
+              bubbleTimer: 1.5
+            };
+            placedDecorations.push(newDecor);
+            savePlacedDecorations();
+            closeAllModals();
+            enterDecorLayoutMode(newDecor.id);
+            showToast(`已放入「${item.name}」，可直接拖曳調整位置 ✋`);
+          });
+          builtinGrid.appendChild(btn);
+        });
+
+        const customGrid = document.getElementById('customDecorGrid');
+        customGrid.innerHTML = '';
+        if (customDecorTemplates.length === 0) {
+          customGrid.innerHTML = '<div style="grid-column: 1 / -1; color:#64748b; font-size:16px; padding:12px 0;">尚無手繪裝飾，點擊右上方「＋ 手繪新裝飾」創作吧！</div>';
+          return;
+        }
+        customDecorTemplates.forEach((tpl) => {
+          const card = document.createElement('div');
+          card.className = 'custom-decor-card';
+          card.innerHTML = `
+            <img src="${tpl.dataUrl}" alt="手繪裝飾" />
+            <span style="font-size:15px; font-weight:700; color:#047857;">點擊放入</span>
+          `;
+          card.addEventListener('click', () => {
+            const sandY = height - Math.max(54, height * 0.08);
+            const newDecor = {
+              id: `dec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              kind: 'custom',
+              templateId: tpl.id,
+              img: tpl.img,
+              x: width * (0.3 + Math.random() * 0.4),
+              y: sandY,
+              scale: 1.0,
+              phase: 0
+            };
+            placedDecorations.push(newDecor);
+            savePlacedDecorations();
+            closeAllModals();
+            enterDecorLayoutMode(newDecor.id);
+            showToast('已放入手繪裝飾，可直接拖曳移動 ✋');
+          });
+          customGrid.appendChild(card);
+        });
+      }
+
+      async function createInitialSamples() {
+        const c = document.createElement('canvas');
+        c.width = 800;
+        c.height = 600;
+        const g = c.getContext('2d');
+        g.lineCap = 'round';
+        g.lineJoin = 'round';
+
+        g.fillStyle = '#fb923c';
+        g.strokeStyle = '#9a3412';
+        g.lineWidth = 10;
+        g.beginPath();
+        g.moveTo(236, 300);
+        g.lineTo(136, 216);
+        g.quadraticCurveTo(168, 300, 136, 384);
+        g.closePath();
+        g.fill();
+        g.stroke();
+
+        g.beginPath();
+        g.moveTo(224, 300);
+        g.bezierCurveTo(280, 164, 550, 152, 664, 300);
+        g.bezierCurveTo(550, 448, 280, 436, 224, 300);
+        g.closePath();
+        g.fill();
+        g.stroke();
+
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 22;
+        g.beginPath();
+        g.moveTo(350, 208);
+        g.quadraticCurveTo(330, 300, 350, 392);
+        g.stroke();
+
+        g.fillStyle = '#ffffff';
+        g.strokeStyle = '#0f172a';
+        g.lineWidth = 7;
+        g.beginPath();
+        g.arc(572, 268, 26, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.fillStyle = '#0f172a';
+        g.beginPath();
+        g.arc(580, 268, 12, 0, Math.PI * 2);
+        g.fill();
+
+        const fish1Crop = autoCropAndScale(c);
+        const fish1Img = await loadImage(fish1Crop.dataUrl);
+        if (fish1Img) {
+          fishes.push(new FishEntity({ id: 'sample_f1', name: '小橘子', dataUrl: fish1Crop.dataUrl, img: fish1Img, fullness: 70 }));
+        }
+
+        g.clearRect(0, 0, 800, 600);
+        g.fillStyle = '#facc15';
+        g.strokeStyle = '#1d4ed8';
+        g.lineWidth = 10;
+        g.beginPath();
+        g.moveTo(250, 300);
+        g.quadraticCurveTo(150, 210, 156, 300);
+        g.quadraticCurveTo(150, 390, 250, 300);
+        g.fill();
+        g.stroke();
+
+        g.fillStyle = '#38bdf8';
+        g.beginPath();
+        g.ellipse(444, 300, 204, 136, 0, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+
+        g.fillStyle = '#ffffff';
+        g.strokeStyle = '#0f172a';
+        g.lineWidth = 7;
+        g.beginPath();
+        g.arc(564, 268, 24, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.fillStyle = '#0f172a';
+        g.beginPath();
+        g.arc(572, 268, 11, 0, Math.PI * 2);
+        g.fill();
+
+        const fish2Crop = autoCropAndScale(c);
+        const fish2Img = await loadImage(fish2Crop.dataUrl);
+        if (fish2Img) {
+          fishes.push(new FishEntity({ id: 'sample_f2', name: '波波藍', dataUrl: fish2Crop.dataUrl, img: fish2Img, fullness: 70 }));
+        }
+        saveFishesToStorage();
+
+        g.clearRect(0, 0, 800, 600);
+        g.fillStyle = '#facc15';
+        g.strokeStyle = '#ca8a04';
+        g.lineWidth = 14;
+        g.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const rad = i % 2 === 0 ? 130 : 58;
+          const ang = (i * Math.PI) / 5 - Math.PI / 2;
+          const sx = 400 + Math.cos(ang) * rad;
+          const sy = 300 + Math.sin(ang) * rad;
+          if (i === 0) g.moveTo(sx, sy);
+          else g.lineTo(sx, sy);
+        }
+        g.closePath();
+        g.fill();
+        g.stroke();
+
+        const starCrop = autoCropAndScale(c, 32);
+        const starImg = await loadImage(starCrop.dataUrl);
+        if (starImg) {
+          customFoods.push({ id: 'sample_star_food', name: '星星餅乾', dataUrl: starCrop.dataUrl, img: starImg, color: '#facc15' });
+          selectedFoodId = 'sample_star_food';
+          saveCustomFoods();
+        }
+
+        const sandY = height - Math.max(54, height * 0.08);
+        placedDecorations = [
+          { id: 'sample_dec_1', kind: 'builtin', type: 'seaweed', x: width * 0.24, y: sandY, scale: 1.0, phase: 0.4 },
+          { id: 'sample_dec_2', kind: 'builtin', type: 'house', x: width * 0.74, y: sandY, scale: 1.0, phase: 0, bubbleTimer: 1.8 }
+        ];
+        savePlacedDecorations();
+      }
+
+      async function restoreSavedGameData() {
+        try {
+          const colorsRaw = localStorage.getItem(KEYS.CUSTOM_COLORS);
+          if (colorsRaw) savedCustomColors = JSON.parse(colorsRaw) || [];
+        } catch (e) {}
+
+        let hasAnySavedFish = false;
+        try {
+          const fishRaw = localStorage.getItem(KEYS.FISHES);
+          if (fishRaw) {
+            const arr = JSON.parse(fishRaw);
+            if (Array.isArray(arr) && arr.length > 0) {
+              hasAnySavedFish = true;
+              for (const item of arr) {
+                const img = await loadImage(item.dataUrl);
+                if (img) {
+                  fishes.push(new FishEntity({
+                    id: item.id,
+                    name: item.name || '小魚',
+                    dataUrl: item.dataUrl,
+                    img,
+                    fullness: typeof item.fullness === 'number' ? item.fullness : 70
+                  }));
+                }
+              }
+              saveFishesToStorage();
+            }
+          }
+        } catch (e) {}
+
+        try {
+          const foodRaw = localStorage.getItem(KEYS.FOODS);
+          if (foodRaw) {
+            const arr = JSON.parse(foodRaw);
+            if (Array.isArray(arr)) {
+              for (const f of arr) {
+                const img = await loadImage(f.dataUrl);
+                if (img) customFoods.push({ ...f, img });
+              }
+            }
+          }
+        } catch (e) {}
+
+        try {
+          const tplRaw = localStorage.getItem(KEYS.CUSTOM_DECORS);
+          if (tplRaw) {
+            const arr = JSON.parse(tplRaw);
+            if (Array.isArray(arr)) {
+              for (const t of arr) {
+                const img = await loadImage(t.dataUrl);
+                if (img) customDecorTemplates.push({ ...t, img });
+              }
+            }
+          }
+        } catch (e) {}
+
+        try {
+          const decRaw = localStorage.getItem(KEYS.PLACED_DECORS);
+          if (decRaw) {
+            const arr = JSON.parse(decRaw);
+            if (Array.isArray(arr)) {
+              for (const d of arr) {
+                if (d.kind === 'custom') {
+                  const tpl = customDecorTemplates.find((t) => t.id === d.templateId);
+                  if (tpl) placedDecorations.push({ ...d, img: tpl.img });
+                } else {
+                  placedDecorations.push(d);
+                }
+              }
+            }
+          }
+        } catch (e) {}
+
+        if (!hasAnySavedFish && localStorage.getItem(KEYS.FISHES) === null) {
+          await createInitialSamples();
+        } else {
+          renderFeedBar();
+          saveFishesToStorage();
+        }
+      }
+
+      /* =========================================================================
+         十四、UI 按鈕與模式切換事件綁定
+         ========================================================================= */
+      function updateThemeButtonUI() {
+        const t = THEMES[currentTheme];
+        document.getElementById('themeBtnIcon').textContent = t.icon;
+        document.getElementById('themeBtnLabel').textContent = t.name;
+      }
+
+      function updateWaterQualityUI() {
+        const quality = Math.max(0, Math.min(100, Math.round(100 - dirtiness)));
+        document.getElementById('waterQualityText').textContent = `水質 ${quality}%`;
+      }
+
+      function closeAllModals() {
+        drawModal.classList.add('hidden');
+        setToolboxOpen(false);
+        setDrawFullscreen(false);
+
+        document.getElementById('galleryModal').classList.add('hidden');
+        document.getElementById('decorModal').classList.add('hidden');
+      }
+
+      function openDrawWorkbench(mode = 'fish') {
+        closeAllModals();
+        exitCleanMode(true);
+        exitPlayMode(true);
+        exitDecorLayoutMode();
+
+        setDrawMode(mode);
+        setDrawFullscreen(false);
+        setToolboxOpen(false);
+        if (undoStack.length === 0) clearDrawCanvas();
+
+        drawModal.classList.remove('hidden');
+      }
+
+      function enterCleanMode() {
+        exitPlayMode(true);
+        exitDecorLayoutMode();
+        isCleanMode = true;
+        document.getElementById('cleanModeBar').classList.remove('hidden');
+        document.getElementById('cleanModeBtn').classList.add('hud-btn-ring-cyan');
+        updateToastSafeOffset();
+      }
+
+      function exitCleanMode(silent = false) {
+        isCleanMode = false;
+        spongeCursor = null;
+        document.getElementById('cleanModeBar').classList.add('hidden');
+        document.getElementById('cleanModeBtn').classList.remove('hud-btn-ring-cyan');
+        updateToastSafeOffset();
+        if (!silent) showToast('已完成魚缸清潔 ✨');
+      }
+
+      function enterPlayMode() {
+        exitCleanMode(true);
+        exitDecorLayoutMode();
+        isPlayMode = true;
+        document.getElementById('playModeBar').classList.remove('hidden');
+        document.getElementById('feedBar').classList.add('hidden');
+        document.getElementById('playModeBtn').classList.add('hud-btn-ring-amber');
+        updateToastSafeOffset();
+        showToast('🎾 進入逗魚模式（已暫停投餵飼料）');
+      }
+
+      function exitPlayMode(silent = false) {
+        isPlayMode = false;
+        document.getElementById('playModeBar').classList.add('hidden');
+        document.getElementById('feedBar').classList.remove('hidden');
+        document.getElementById('playModeBtn').classList.remove('hud-btn-ring-amber');
+        updateToastSafeOffset();
+        if (!silent) showToast('已離開逗魚模式');
+      }
+
+      function enterDecorLayoutMode(selectId = null) {
+        exitCleanMode(true);
+        exitPlayMode(true);
+        isDecorLayoutMode = true;
+        document.getElementById('feedBar').classList.add('hidden');
+        selectPlacedDecor(selectId || (placedDecorations[0] && placedDecorations[0].id) || null);
+      }
+
+      function exitDecorLayoutMode() {
+        isDecorLayoutMode = false;
+        selectedDecorId = null;
+        document.getElementById('decorEditHud').classList.add('hidden');
+        if (!isPlayMode) document.getElementById('feedBar').classList.remove('hidden');
+      }
+
+      function selectPlacedDecor(id) {
+        selectedDecorId = id;
+        const hud = document.getElementById('decorEditHud');
+        if (!isDecorLayoutMode) {
+          hud.classList.add('hidden');
+          return;
+        }
+        hud.classList.remove('hidden');
+        const found = placedDecorations.find((d) => d.id === id);
+        document.getElementById('selectedDecorTitle').textContent = found ? '已選取裝飾（可拖曳移動）' : '點擊魚缸內裝飾可調整大小';
+      }
+
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        const nextIdx = (THEME_ORDER.indexOf(currentTheme) + 1) % THEME_ORDER.length;
+        currentTheme = THEME_ORDER[nextIdx];
+        localStorage.setItem(KEYS.THEME, currentTheme);
+        updateThemeButtonUI();
+        showToast(`已切換至「${THEMES[currentTheme].name}」`);
+      });
+
+      document.getElementById('cleanModeBtn').addEventListener('click', () => {
+        if (isCleanMode) exitCleanMode();
+        else enterCleanMode();
+      });
+      document.getElementById('exitCleanModeBtn').addEventListener('click', () => exitCleanMode());
+      document.getElementById('quickWaterChangeBtn').addEventListener('click', () => {
+        dirtiness = 0;
+        pellets = pellets.filter((p) => !p.spoiled && p.bottomTime < 3.5);
+        localStorage.setItem(KEYS.DIRTINESS, '0');
+        updateWaterQualityUI();
+        showToast('💧 一鍵換水完成！水質恢復 100% 清澈', 'good');
+      });
+
+      document.getElementById('playModeBtn').addEventListener('click', () => {
+        if (isPlayMode) exitPlayMode();
+        else enterPlayMode();
+      });
+      document.getElementById('exitPlayModeBtn').addEventListener('click', () => exitPlayMode());
+
+      document.querySelectorAll('.toy-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeToy = btn.dataset.toy;
+          document.querySelectorAll('.toy-btn').forEach((b) => b.classList.remove('tool-btn-active'));
+          btn.classList.add('tool-btn-active');
+        });
+      });
+
+      document.getElementById('toggleBallBtn').addEventListener('click', () => {
+        const btn = document.getElementById('toggleBallBtn');
+        if (toyBall) {
+          toyBall = null;
+          btn.textContent = '🏐 放入玩具球';
+          showToast('已收回漂浮玩具球');
+        } else {
+          toyBall = { x: width * 0.5, y: 120, vx: 60, vy: 20, r: 26, angle: 0, vAngle: 1.5 };
+          btn.textContent = '🏐 收回玩具球';
+          showToast('🏐 放入漂浮玩具球！撥動球或讓魚頂飛它吧');
+        }
+      });
+
+      document.getElementById('whistleBtn').addEventListener('click', () => {
+        triggerGatherWhistle(width * 0.5, height * 0.48);
+      });
+
+      document.getElementById('openGalleryBtn').addEventListener('click', () => {
+        closeAllModals();
+        renderGalleryModal();
+        document.getElementById('galleryModal').classList.remove('hidden');
+      });
+      document.getElementById('closeGalleryBtn').addEventListener('click', closeAllModals);
+      document.getElementById('galleryDrawNewBtn').addEventListener('click', () => openDrawWorkbench('fish'));
+      document.getElementById('clearAllFishBtn').addEventListener('click', () => {
+        if (fishes.length === 0) return;
+        fishes = [];
+        saveFishesToStorage();
+        renderGalleryModal();
+        showToast('已清空魚缸內所有小魚 🌊');
+      });
+
+      document.getElementById('openDecorBtn').addEventListener('click', () => {
+        closeAllModals();
+        renderDecorModal();
+        document.getElementById('decorModal').classList.remove('hidden');
+      });
+      document.getElementById('closeDecorBtn').addEventListener('click', closeAllModals);
+      document.getElementById('closeDecorFooterBtn').addEventListener('click', closeAllModals);
+      document.getElementById('drawNewDecorShortcutBtn').addEventListener('click', () => openDrawWorkbench('decor'));
+      document.getElementById('enterLayoutDragBtn').addEventListener('click', () => {
+        closeAllModals();
+        enterDecorLayoutMode();
+        showToast('✋ 請直接拖曳魚缸內的裝飾品調整位置');
+      });
+
+      document.getElementById('decorScaleUpBtn').addEventListener('click', () => {
+        const d = placedDecorations.find((item) => item.id === selectedDecorId);
+        if (!d) return showToast('請先點選一個魚缸內的裝飾品', 'warn');
+        d.scale = Math.min(1.8, (d.scale || 1) + 0.15);
+        savePlacedDecorations();
+      });
+      document.getElementById('decorScaleDownBtn').addEventListener('click', () => {
+        const d = placedDecorations.find((item) => item.id === selectedDecorId);
+        if (!d) return showToast('請先點選一個魚缸內的裝飾品', 'warn');
+        d.scale = Math.max(0.55, (d.scale || 1) - 0.15);
+        savePlacedDecorations();
+      });
+      document.getElementById('decorRemoveBtn').addEventListener('click', () => {
+        if (!selectedDecorId) return showToast('請先點選一個魚缸內的裝飾品', 'warn');
+        placedDecorations = placedDecorations.filter((item) => item.id !== selectedDecorId);
+        savePlacedDecorations();
+        selectPlacedDecor(null);
+        showToast('已移除該裝飾品');
+      });
+      document.getElementById('finishDecorLayoutBtn').addEventListener('click', () => {
+        exitDecorLayoutMode();
+        showToast('已完成魚缸佈置 ✨');
+      });
+
+      document.getElementById('openDrawBtn').addEventListener('click', () => openDrawWorkbench('fish'));
+      document.getElementById('closeDrawBtn').addEventListener('click', closeAllModals);
+
+      document.getElementById('enterFullscreenDrawBtn').addEventListener('click', () => setDrawFullscreen(true));
+      document.getElementById('exitFullscreenDrawBtn').addEventListener('click', () => setDrawFullscreen(false));
+
+      document.getElementById('normalOpenToolboxBtn').addEventListener('click', () => setToolboxOpen(!isToolboxOpen));
+      document.getElementById('fsOpenToolboxBtn').addEventListener('click', () => setToolboxOpen(!isToolboxOpen));
+      document.getElementById('closeToolboxBtn').addEventListener('click', () => setToolboxOpen(false));
+
+      document.querySelectorAll('.mode-tab, .fs-mode-tab').forEach((btn) => {
+        btn.addEventListener('click', () => setDrawMode(btn.dataset.drawMode));
+      });
+
+      document.querySelectorAll('.paint-tool-btn').forEach((btn) => {
+        btn.addEventListener('click', () => selectPaintTool(btn.dataset.tool));
+      });
+
+      document.getElementById('brushSizeSlider').addEventListener('input', (e) => {
+        currentBrushSize = parseInt(e.target.value, 10);
+        updateColorAndBrushPreview();
+      });
+
+      document.getElementById('shapeFillToggleBtn').addEventListener('click', (e) => {
+        isShapeFilled = !isShapeFilled;
+        e.currentTarget.textContent = isShapeFilled ? '⬛ 形狀：實心' : '⬜ 形狀：空心';
+      });
+
+      document.getElementById('toggle2DPickerBtn').addEventListener('click', () => {
+        const panel = document.getElementById('picker2DPanel');
+        panel.classList.toggle('hidden');
+        if (!panel.classList.contains('hidden')) renderSVCanvas();
+      });
+
+      document.getElementById('toggleGuideBtn').addEventListener('click', (e) => {
+        isGuideVisible = !isGuideVisible;
+        const opacity = isGuideVisible ? '1' : '0';
+        document.getElementById('guideFish').style.opacity = opacity;
+        document.getElementById('guideFood').style.opacity = opacity;
+        document.getElementById('guideDecor').style.opacity = opacity;
+        e.currentTarget.textContent = isGuideVisible ? '👁️ 參考線：開' : '👁️ 參考線：關';
+      });
+
+      document.getElementById('normalUndoBtn').addEventListener('click', undoDraw);
+      document.getElementById('fsUndoBtn').addEventListener('click', undoDraw);
+      document.getElementById('toolboxUndoBtn').addEventListener('click', undoDraw);
+
+      document.getElementById('clearCanvasBtn').addEventListener('click', () => {
+        clearDrawCanvas();
+        showToast('已清空畫布');
+      });
+
+      async function submitDrawingToTank() {
+        if (currentDrawMode === 'fish') {
+          const cropped = autoCropAndScale(drawCanvas);
+          if (!cropped) return showToast('畫布還是空的喔！請先畫一隻小魚 🎨', 'warn');
+
+          const nameInput = document.getElementById('fishNameInput');
+          let fishName = nameInput.value.trim();
+          if (!fishName) {
+            fishName = `${RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)]}${Math.floor(1 + Math.random() * 99)}號`;
+          }
+
+          const img = await loadImage(cropped.dataUrl);
+          if (img) {
+            fishes.push(new FishEntity({
+              id: `fish_${Date.now()}`,
+              name: fishName,
+              dataUrl: cropped.dataUrl,
+              img,
+              fullness: 70,
+              spawnFromTop: true
+            }));
+            saveFishesToStorage();
+            nameInput.value = '';
+            clearDrawCanvas();
+            closeAllModals();
+            showToast(`✨「${fishName}」開心地游進魚缸囉！`, 'good');
+          }
+        } else if (currentDrawMode === 'food') {
+          const cropped = autoCropAndScale(drawCanvas, 32);
+          if (!cropped) return showToast('畫布還是空的喔！請先畫一顆專屬飼料 🍪', 'warn');
+
+          const img = await loadImage(cropped.dataUrl);
+          if (img) {
+            const newFood = {
+              id: `food_${Date.now()}`,
+              name: '自訂飼料',
+              dataUrl: cropped.dataUrl,
+              img,
+              color: cropped.dominantColor
+            };
+            if (customFoods.length >= 6) customFoods.shift();
+            customFoods.push(newFood);
+            selectedFoodId = newFood.id;
+            saveCustomFoods();
+
+            clearDrawCanvas();
+            closeAllModals();
+            dropFoodAt(width * 0.5, 95);
+            showToast('🍪 專屬飼料已儲存並撒進魚缸！', 'good');
+          }
+        } else if (currentDrawMode === 'decor') {
+          const cropped = autoCropAndScale(drawCanvas, 130);
+          if (!cropped) return showToast('畫布還是空的喔！請先畫一個魚缸裝飾 🏰', 'warn');
+
+          const img = await loadImage(cropped.dataUrl);
+          if (img) {
+            const newTpl = {
+              id: `tpl_${Date.now()}`,
+              name: '手繪裝飾',
+              dataUrl: cropped.dataUrl,
+              img
+            };
+            if (customDecorTemplates.length >= 8) customDecorTemplates.shift();
+            customDecorTemplates.push(newTpl);
+            saveCustomDecorTemplates();
+
+            const sandY = height - Math.max(54, height * 0.08);
+            const placed = {
+              id: `dec_${Date.now()}`,
+              kind: 'custom',
+              templateId: newTpl.id,
+              img,
+              x: width * 0.5,
+              y: sandY,
+              scale: 1.0,
+              phase: 0
+            };
+            placedDecorations.push(placed);
+            savePlacedDecorations();
+
+            clearDrawCanvas();
+            closeAllModals();
+            enterDecorLayoutMode(placed.id);
+            showToast('🏰 手繪裝飾已放進魚缸，可拖曳調整位置！', 'good');
+          }
+        }
+      }
+
+      document.getElementById('releaseToTankBtn').addEventListener('click', submitDrawingToTank);
+      document.getElementById('fsConfirmDrawBtn').addEventListener('click', submitDrawingToTank);
+
+      /* =========================================================================
+         十五、飽足度自然遞減計時器與主渲染迴圈
+         ========================================================================= */
+      setInterval(() => {
+        if (fishes.length === 0) return;
+        let changed = false;
+        for (const f of fishes) {
+          if (f.fullness > 0) {
+            f.fullness = Math.max(0, f.fullness - 1);
+            changed = true;
+          }
+        }
+        if (changed) saveFishesToStorage();
+      }, 4000);
+
+      let lastTime = performance.now();
+      function animate(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        const time = now / 1000;
+
+        if (fishInfoBanner) {
+          fishInfoBanner.timer -= dt;
+          if (fishInfoBanner.timer <= 0) fishInfoBanner = null;
+        }
+
+        drawAquariumBackground(time);
+        updateAndDrawDecorations(dt, time);
+        updateAndDrawBgBubbles(dt, time);
+        updateAndDrawPellets(dt, time);
+        updateAndDrawToyBall(dt);
+
+        for (const fish of fishes) {
+          fish.update(dt);
+          fish.draw();
+        }
+
+        updateAndDrawEffects(dt, time);
+        drawDirtinessAndAlgae(dt, time);
+
+        requestAnimationFrame(animate);
+      }
+
+      window.addEventListener('resize', () => {
+        initAquariumEnvironment();
+      });
+
+      async function init() {
+        updateThemeButtonUI();
+        updateWaterQualityUI();
+        initAquariumEnvironment();
+        await restoreSavedGameData();
+        renderColorSwatches();
+        renderSVCanvas();
+        updateColorAndBrushPreview();
+        clearDrawCanvas();
+        requestAnimationFrame(animate);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
