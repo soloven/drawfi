@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sketch-aquarium-v2';
+const CACHE_NAME = 'sketch-aquarium-v3';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.png'];
 
 self.addEventListener('install', (e) => {
