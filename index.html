@@ -557,6 +557,13 @@
       box-shadow: 0 3px 10px rgba(2, 132, 199, 0.35);
     }
 
+    .mirror-btn-active {
+      background-color: #7e22ce !important;
+      color: #ffffff !important;
+      border-color: #6b21a8 !important;
+      box-shadow: 0 3px 10px rgba(126, 34, 206, 0.35);
+    }
+
     /* ==================== 彈出視窗遮罩與容器 ==================== */
     .modal-backdrop {
       position: fixed;
@@ -1353,7 +1360,7 @@
   <!-- ==================== 統一懸浮提示訊息 (Toast) ==================== -->
   <div id="toastContainer"></div>
 
-  <!-- ==================== 彈出視窗一：升級版繪畫工作台（支援一般視窗 / 全螢幕畫布 + 收合式工具箱） ==================== -->
+  <!-- ==================== 彈出視窗一：升級版繪畫工作台（支援一般視窗 / 全螢幕畫布 + 收合式工具箱 + 鏡射對稱） ==================== -->
   <div id="drawModal" class="modal-backdrop hidden">
     <div id="drawPanelCard" class="glass-panel animate-pop">
 
@@ -1433,6 +1440,14 @@
         <div id="canvasStageOuter">
           <div id="canvasAspectBox" class="normal-canvas-box checkerboard">
             <canvas id="drawCanvas" width="800" height="600"></canvas>
+
+            <!-- 鏡射對稱軸輔助線 -->
+            <div id="guideMirror" class="guide-layer">
+              <svg viewBox="0 0 800 600">
+                <line id="mirrorLineV" class="hidden" x1="400" y1="0" x2="400" y2="600" stroke="#9333ea" stroke-width="3.5" stroke-dasharray="14,10" opacity="0.85" />
+                <line id="mirrorLineH" class="hidden" x1="0" y1="300" x2="800" y2="300" stroke="#9333ea" stroke-width="3.5" stroke-dasharray="14,10" opacity="0.85" />
+              </svg>
+            </div>
 
             <!-- 模式一參考線：魚頭朝右、魚尾朝左 -->
             <div id="guideFish" class="guide-layer">
@@ -1526,6 +1541,17 @@
         <button type="button" data-tool="spray" class="paint-tool-btn">💨 噴槍</button>
         <button type="button" data-tool="eraser" class="paint-tool-btn">🧹 橡皮擦</button>
         <button id="toolboxUndoBtn" type="button" class="btn-base btn-soft-slate" style="font-size:15px; padding:8px 6px;">↩️ 上一步</button>
+      </div>
+
+      <!-- 🪞 鏡射對稱繪圖切換 -->
+      <div class="toolbox-card">
+        <div style="font-size:16px; font-weight:700; color:#334155;">🪞 鏡射對稱繪圖</div>
+        <div class="toolbox-grid">
+          <button type="button" data-mirror="off" class="mirror-btn paint-tool-btn mirror-btn-active">關閉</button>
+          <button type="button" data-mirror="horizontal" class="mirror-btn paint-tool-btn">↔️ 左右</button>
+          <button type="button" data-mirror="vertical" class="mirror-btn paint-tool-btn">↕️ 上下</button>
+          <button type="button" data-mirror="quad" class="mirror-btn paint-tool-btn">✚ 四向</button>
+        </div>
       </div>
 
       <!-- 筆刷粗細滑桿 + 空心／實心切換 -->
@@ -3039,7 +3065,7 @@
       }
 
       /* =========================================================================
-         十、升級版繪畫工作台（800×600 高畫質、全螢幕切換、收合式工具箱、BFS 油漆桶、2D 調色盤）
+         十、升級版繪畫工作台（800×600 高畫質、全螢幕切換、收合式工具箱、鏡射對稱、BFS 油漆桶、2D 調色盤）
          ========================================================================= */
       const drawCanvas = document.getElementById('drawCanvas');
       const dCtx = drawCanvas.getContext('2d', { willReadFrequently: true });
@@ -3054,6 +3080,7 @@
       let isGuideVisible = true;
 
       let activeTool = 'brush';
+      let mirrorMode = 'off';
       let isShapeFilled = false;
       let currentColor = '#ef4444';
       let currentBrushSize = 14;
@@ -3078,6 +3105,13 @@
         eraser: '橡皮擦'
       };
 
+      const MIRROR_LABELS = {
+        off: '',
+        horizontal: '・左右鏡射',
+        vertical: '・上下鏡射',
+        quad: '・四向鏡射'
+      };
+
       function getCanvasCoords(clientX, clientY) {
         const rect = drawCanvas.getBoundingClientRect();
         const scaleX = drawCanvas.width / rect.width;
@@ -3086,6 +3120,58 @@
           x: (clientX - rect.left) * scaleX,
           y: (clientY - rect.top) * scaleY
         };
+      }
+
+      function getMirroredPoints(x, y) {
+        const w = drawCanvas.width;
+        const h = drawCanvas.height;
+        if (mirrorMode === 'horizontal') {
+          return [{ x, y }, { x: w - x, y }];
+        }
+        if (mirrorMode === 'vertical') {
+          return [{ x, y }, { x, y: h - y }];
+        }
+        if (mirrorMode === 'quad') {
+          return [
+            { x, y },
+            { x: w - x, y },
+            { x, y: h - y },
+            { x: w - x, y: h - y }
+          ];
+        }
+        return [{ x, y }];
+      }
+
+      function updateToolBadgeText() {
+        const toolName = TOOL_LABELS[activeTool] || '畫筆';
+        const mirrorSuffix = MIRROR_LABELS[mirrorMode] || '';
+        document.getElementById('activeToolBadgeText').textContent = `（${toolName}${mirrorSuffix}）`;
+      }
+
+      function setMirrorMode(mode) {
+        mirrorMode = mode;
+        document.querySelectorAll('.mirror-btn').forEach((btn) => {
+          if (btn.dataset.mirror === mode) {
+            btn.classList.add('mirror-btn-active');
+          } else {
+            btn.classList.remove('mirror-btn-active');
+          }
+        });
+
+        const vLine = document.getElementById('mirrorLineV');
+        const hLine = document.getElementById('mirrorLineH');
+        if (mode === 'horizontal' || mode === 'quad') {
+          vLine.classList.remove('hidden');
+        } else {
+          vLine.classList.add('hidden');
+        }
+        if (mode === 'vertical' || mode === 'quad') {
+          hLine.classList.remove('hidden');
+        } else {
+          hLine.classList.add('hidden');
+        }
+
+        updateToolBadgeText();
       }
 
       function saveUndoState() {
@@ -3216,14 +3302,14 @@
 
       function selectPaintTool(tool) {
         activeTool = tool;
-        document.querySelectorAll('.paint-tool-btn').forEach((btn) => {
+        document.querySelectorAll('.paint-tool-btn:not(.mirror-btn)').forEach((btn) => {
           if (btn.dataset.tool === tool) {
             btn.classList.add('tool-btn-active');
           } else {
             btn.classList.remove('tool-btn-active');
           }
         });
-        document.getElementById('activeToolBadgeText').textContent = `（${TOOL_LABELS[tool] || '畫筆'}）`;
+        updateToolBadgeText();
         updateColorAndBrushPreview();
       }
 
@@ -3254,12 +3340,12 @@
         });
       }
 
-      function floodFillBFS(startX, startY, fillHex, tolerance = 32) {
+      function floodFillBFS(startX, startY, fillHex, tolerance = 32, shouldSaveUndo = true) {
         const w = drawCanvas.width;
         const h = drawCanvas.height;
         const sx = Math.floor(startX);
         const sy = Math.floor(startY);
-        if (sx < 0 || sx >= w || sy < 0 || sy >= h) return;
+        if (sx < 0 || sx >= w || sy < 0 || sy >= h) return false;
 
         const imgData = dCtx.getImageData(0, 0, w, h);
         const data = imgData.data;
@@ -3281,10 +3367,12 @@
           Math.abs(tb - fb) <= 4 &&
           Math.abs(ta - fa) <= 4
         ) {
-          return;
+          return false;
         }
 
-        saveUndoState();
+        if (shouldSaveUndo) {
+          saveUndoState();
+        }
 
         const totalPixels = w * h;
         const visited = new Uint8Array(totalPixels);
@@ -3383,6 +3471,7 @@
         }
 
         dCtx.putImageData(imgData, 0, 0);
+        return true;
       }
 
       function sprayAt(x, y) {
@@ -3442,7 +3531,19 @@
         }
 
         if (activeTool === 'bucket') {
-          floodFillBFS(x, y, currentColor, 32);
+          const pts = getMirroredPoints(x, y);
+          const beforeData = dCtx.getImageData(0, 0, drawCanvas.width, drawCanvas.height);
+          let anyChanged = false;
+          for (const pt of pts) {
+            if (floodFillBFS(pt.x, pt.y, currentColor, 32, false)) {
+              anyChanged = true;
+            }
+          }
+          if (anyChanged) {
+            if (undoStack.length >= MAX_UNDO) undoStack.shift();
+            undoStack.push(beforeData);
+            syncUndoButtons();
+          }
           return;
         }
 
@@ -3456,10 +3557,11 @@
         }
 
         if (activeTool === 'spray') {
-          sprayAt(x, y);
+          getMirroredPoints(x, y).forEach((pt) => sprayAt(pt.x, pt.y));
           return;
         }
 
+        const pts = getMirroredPoints(x, y);
         dCtx.save();
         dCtx.lineCap = 'round';
         dCtx.lineJoin = 'round';
@@ -3470,9 +3572,11 @@
           dCtx.globalCompositeOperation = 'source-over';
           dCtx.fillStyle = currentColor;
         }
-        dCtx.beginPath();
-        dCtx.arc(x, y, currentBrushSize / 2, 0, Math.PI * 2);
-        dCtx.fill();
+        for (const pt of pts) {
+          dCtx.beginPath();
+          dCtx.arc(pt.x, pt.y, currentBrushSize / 2, 0, Math.PI * 2);
+          dCtx.fill();
+        }
         dCtx.restore();
       }
 
@@ -3483,19 +3587,25 @@
           if (shapeSnapshot) {
             dCtx.putImageData(shapeSnapshot, 0, 0);
           }
-          drawGeometryShape(startX, startY, x, y);
+          const sPts = getMirroredPoints(startX, startY);
+          const cPts = getMirroredPoints(x, y);
+          for (let i = 0; i < sPts.length; i++) {
+            drawGeometryShape(sPts[i].x, sPts[i].y, cPts[i].x, cPts[i].y);
+          }
           lastDrawX = x;
           lastDrawY = y;
           return;
         }
 
         if (activeTool === 'spray') {
-          sprayAt(x, y);
+          getMirroredPoints(x, y).forEach((pt) => sprayAt(pt.x, pt.y));
           lastDrawX = x;
           lastDrawY = y;
           return;
         }
 
+        const prevPts = getMirroredPoints(lastDrawX, lastDrawY);
+        const currPts = getMirroredPoints(x, y);
         dCtx.save();
         dCtx.lineCap = 'round';
         dCtx.lineJoin = 'round';
@@ -3507,10 +3617,12 @@
           dCtx.globalCompositeOperation = 'source-over';
           dCtx.strokeStyle = currentColor;
         }
-        dCtx.beginPath();
-        dCtx.moveTo(lastDrawX, lastDrawY);
-        dCtx.lineTo(x, y);
-        dCtx.stroke();
+        for (let i = 0; i < prevPts.length; i++) {
+          dCtx.beginPath();
+          dCtx.moveTo(prevPts[i].x, prevPts[i].y);
+          dCtx.lineTo(currPts[i].x, currPts[i].y);
+          dCtx.stroke();
+        }
         dCtx.restore();
 
         lastDrawX = x;
@@ -4380,8 +4492,12 @@
         btn.addEventListener('click', () => setDrawMode(btn.dataset.drawMode));
       });
 
-      document.querySelectorAll('.paint-tool-btn').forEach((btn) => {
+      document.querySelectorAll('.paint-tool-btn:not(.mirror-btn)').forEach((btn) => {
         btn.addEventListener('click', () => selectPaintTool(btn.dataset.tool));
+      });
+
+      document.querySelectorAll('.mirror-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setMirrorMode(btn.dataset.mirror));
       });
 
       document.getElementById('brushSizeSlider').addEventListener('input', (e) => {
